@@ -23,6 +23,7 @@ import AdminDisputes from './pages/admin/Disputes';
 import SuperAdminDashboard from './pages/super-admin/Dashboard';
 import SuperAdminOrdersPage from './pages/super-admin/OrdersPage';
 import SuperAdminWorkersPage from './pages/super-admin/WorkersPage';
+import SuperAdminBrigadesPage from './pages/super-admin/BrigadesPage';
 import SuperAdminEmployersPage from './pages/super-admin/EmployersPage';
 import SuperAdminSosPage from './pages/super-admin/SosPage';
 import SuperAdminTariffsPage from './pages/super-admin/TariffsPage';
@@ -161,6 +162,7 @@ function AppRoutes({ mobile }: { mobile: boolean }) {
       <Route path="/super-admin/live-map" element={<Navigate to="/super-admin/dashboard" replace />} />
       <Route path="/super-admin/orders" element={<RoleProtectedRoute allowedRoles={['super_admin']}><SuperAdminOrdersPage /></RoleProtectedRoute>} />
       <Route path="/super-admin/workers" element={<RoleProtectedRoute allowedRoles={['super_admin']}><SuperAdminWorkersPage /></RoleProtectedRoute>} />
+      <Route path="/super-admin/brigades" element={<RoleProtectedRoute allowedRoles={['super_admin']}><SuperAdminBrigadesPage /></RoleProtectedRoute>} />
       <Route path="/super-admin/employers" element={<RoleProtectedRoute allowedRoles={['super_admin']}><SuperAdminEmployersPage /></RoleProtectedRoute>} />
       <Route path="/super-admin/verification" element={<RoleProtectedRoute allowedRoles={['super_admin']}><VerificationManagement /></RoleProtectedRoute>} />
       <Route path="/super-admin/contracts" element={<RoleProtectedRoute allowedRoles={['super_admin']}><SuperAdminContractsPage /></RoleProtectedRoute>} />

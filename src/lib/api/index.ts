@@ -17,6 +17,8 @@ import type {
   WorkerCoreIndicators,
   YandexServiceType,
   YandexDurationType,
+  OrderMode,
+  Brigade,
   OrderLifecycleStatus,
   TariffRate,
   NearbyAnonWorker,
@@ -1127,6 +1129,12 @@ export const api = {
     },
   },
 
+  brigades: {
+    list(params?: { serviceType?: string; district?: string; minMembers?: number }) {
+      return apiRequest<{ brigades: Brigade[] }>(`/brigades${toQuery(stringifyParams(params))}`, {}, false);
+    },
+  },
+
   map: {
     nearbyWorkers(params: { lat: number; lng: number; radiusKm?: number; serviceType?: YandexServiceType }) {
       return apiRequest<{
@@ -1195,6 +1203,9 @@ export const api = {
       addressText?: string;
       district?: string;
       note?: string;
+      orderMode?: OrderMode;
+      workerCount?: number;
+      brigadeId?: string;
     }) {
       return apiRequest<{ order: YandexOrder; dispatch: unknown }>('/orders', {
         method: 'POST',
@@ -1332,7 +1343,7 @@ export const api = {
         reviews: Review[];
       }>(`/admin/orders/${id}/detail${includeCoords ? '?includeCoords=1' : ''}`);
     },
-    assignOrder(id: string, body: { workerId: string; mode?: 'direct' | 'offer' }) {
+    assignOrder(id: string, body: { workerId?: string; brigadeId?: string; mode?: 'direct' | 'offer' }) {
       return apiRequest<{
         success: true;
         order: YandexOrder;
@@ -1526,6 +1537,53 @@ export const api = {
     },
     auditLogs() {
       return apiRequest<{ logs: AdminAuditLog[] }>('/admin/audit-logs');
+    },
+    brigades: {
+      list() {
+        return apiRequest<{ brigades: Brigade[] }>('/admin/brigades');
+      },
+      create(body: {
+        name: string;
+        leaderId?: string | null;
+        leaderName: string;
+        leaderPhone?: string | null;
+        district: string;
+        serviceType: YandexServiceType;
+        specialtyNote?: string | null;
+        memberCount: number;
+        isVerified?: boolean;
+        isActive?: boolean;
+      }) {
+        return apiRequest<{ brigade: Brigade }>('/admin/brigades', {
+          method: 'POST',
+          body: JSON.stringify(body),
+        });
+      },
+      update(
+        id: string,
+        body: Partial<{
+          name: string;
+          leaderId: string | null;
+          leaderName: string;
+          leaderPhone: string | null;
+          district: string;
+          serviceType: YandexServiceType;
+          specialtyNote: string | null;
+          memberCount: number;
+          isVerified: boolean;
+          isActive: boolean;
+        }>,
+      ) {
+        return apiRequest<{ brigade: Brigade }>(`/admin/brigades/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(body),
+        });
+      },
+      remove(id: string) {
+        return apiRequest<{ success: true }>(`/admin/brigades/${id}`, {
+          method: 'DELETE',
+        });
+      },
     },
   },
 };

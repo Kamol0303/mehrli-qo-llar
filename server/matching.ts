@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import type { StoredUser } from './db';
+import { formatBrigadeOrderWorkerLabel, normalizeOrderMode } from './brigadeUtils';
 import { assertOfferTransition, assertOrderTransition, isActiveOrderState, type OrderLifecycleStatus } from './orderStateMachine';
 import { getBucketWindow, quantizeCoordBucket } from './privacyAndCoords';
 
@@ -702,6 +703,15 @@ export function acceptOfferAtomic(
     }
     history.push({ status: 'qabul_qilindi', at: nowIso });
 
+    const isBrigadeOrder = normalizeOrderMode(order.order_mode) === 'brigada';
+    const orderWorkerCount = Math.max(1, Number(order.worker_count || 1));
+    const resolvedWorkerName =
+      isBrigadeOrder && order.brigade_name
+        ? formatBrigadeOrderWorkerLabel(String(order.brigade_name), orderWorkerCount)
+        : isBrigadeOrder
+          ? formatBrigadeOrderWorkerLabel(workerUser.full_name, orderWorkerCount)
+          : workerUser.full_name;
+
     const lockOrder = sqlite
       .prepare(
         `UPDATE ish_buyurtmasi
@@ -717,7 +727,7 @@ export function acceptOfferAtomic(
            AND status IN ('qidirilmoqda', 'taklif_yuborildi')
            AND worker_id IS NULL`,
       )
-      .run(workerId, workerUser.full_name, contractId, nowIso, nowIso, JSON.stringify(history), nowIso, orderId);
+      .run(workerId, resolvedWorkerName, contractId, nowIso, nowIso, JSON.stringify(history), nowIso, orderId);
 
     if (!lockOrder.changes) {
       sqlite.exec('ROLLBACK');
@@ -867,6 +877,7 @@ export function assignOrderToWorkerByAdmin(
     orderId: string;
     workerId: string;
     mode?: 'direct' | 'offer';
+    brigade?: { id: string; name: string; memberCount: number } | null;
   },
 ): AdminAssignOrderOutcome {
   const mode: 'direct' | 'offer' = params.mode === 'offer' ? 'offer' : 'direct';
@@ -1008,6 +1019,20 @@ export function assignOrderToWorkerByAdmin(
 
     const employerId = String(order.employer_id);
 
+    const effectiveBrigade = params.brigade ?? null;
+    const isBrigadeOrder = Boolean(effectiveBrigade) || normalizeOrderMode(order.order_mode) === 'brigada';
+    const nextWorkerCount = effectiveBrigade
+      ? Math.max(2, Number(order.worker_count || 1) > 1 ? Number(order.worker_count) : effectiveBrigade.memberCount)
+      : Math.max(1, Number(order.worker_count || 1));
+    const nextBrigadeId = effectiveBrigade ? effectiveBrigade.id : (order.brigade_id ? String(order.brigade_id) : null);
+    const nextBrigadeName = effectiveBrigade
+      ? effectiveBrigade.name
+      : (order.brigade_name ? String(order.brigade_name) : null);
+    const displayAssignedName =
+      isBrigadeOrder && nextBrigadeName
+        ? formatBrigadeOrderWorkerLabel(nextBrigadeName, nextWorkerCount)
+        : workerUser.full_name;
+
     if (mode === 'offer') {
       sqlite
         .prepare(
@@ -1025,17 +1050,26 @@ export function assignOrderToWorkerByAdmin(
         status: 'taklif_yuborildi',
         at: nowIso,
         byRole: 'super_admin',
-        note: `${workerUser.full_name} ga yo‘naltirildi`,
+        note: `${displayAssignedName} ga yo‘naltirildi`,
       });
 
       sqlite
         .prepare(
           `UPDATE ish_buyurtmasi
            SET status = 'taklif_yuborildi', worker_id = NULL, worker_name = NULL,
+               order_mode = ?, worker_count = ?, brigade_id = ?, brigade_name = ?,
                status_history = ?, updated_at = ?
            WHERE id = ?`,
         )
-        .run(JSON.stringify(history), nowIso, params.orderId);
+        .run(
+          isBrigadeOrder ? 'brigada' : 'single',
+          nextWorkerCount,
+          nextBrigadeId,
+          nextBrigadeName,
+          JSON.stringify(history),
+          nowIso,
+          params.orderId,
+        );
 
       sqlite.exec('COMMIT');
       return {
@@ -1045,7 +1079,7 @@ export function assignOrderToWorkerByAdmin(
         orderStatus: 'taklif_yuborildi',
         employerId,
         workerId: params.workerId,
-        workerName: workerUser.full_name,
+        workerName: displayAssignedName,
         offerId,
         contractId: null,
       };
@@ -1114,7 +1148,7 @@ export function assignOrderToWorkerByAdmin(
       status: 'qabul_qilindi',
       at: nowIso,
       byRole: 'super_admin',
-      note: `${workerUser.full_name} ga biriktirildi`,
+      note: `${displayAssignedName} ga biriktirildi`,
     });
 
     sqlite
@@ -1123,6 +1157,10 @@ export function assignOrderToWorkerByAdmin(
          SET status = 'qabul_qilindi',
              worker_id = ?,
              worker_name = ?,
+             order_mode = ?,
+             worker_count = ?,
+             brigade_id = ?,
+             brigade_name = ?,
              contract_id = ?,
              matched_at = COALESCE(matched_at, ?),
              accepted_at = COALESCE(accepted_at, ?),
@@ -1132,7 +1170,11 @@ export function assignOrderToWorkerByAdmin(
       )
       .run(
         params.workerId,
-        workerUser.full_name,
+        displayAssignedName,
+        isBrigadeOrder ? 'brigada' : 'single',
+        nextWorkerCount,
+        nextBrigadeId,
+        nextBrigadeName,
         contractId,
         nowIso,
         nowIso,
@@ -1149,7 +1191,7 @@ export function assignOrderToWorkerByAdmin(
       orderStatus: 'qabul_qilindi',
       employerId,
       workerId: params.workerId,
-      workerName: workerUser.full_name,
+      workerName: displayAssignedName,
       offerId,
       contractId,
     };

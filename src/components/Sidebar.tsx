@@ -61,6 +61,7 @@ export default function Sidebar() {
       { icon: LayoutDashboard, label: t('super_admin.nav_dashboard'), path: '/super-admin/dashboard', end: true },
       { icon: Briefcase, label: t('super_admin.nav_orders'), path: '/super-admin/orders', end: false },
       { icon: Users, label: t('super_admin.nav_workers'), path: '/super-admin/workers', end: false },
+      { icon: Users, label: t('super_admin.nav_brigades'), path: '/super-admin/brigades', end: false },
       { icon: Building2, label: t('super_admin.nav_employers'), path: '/super-admin/employers', end: false },
       { icon: ShieldCheck, label: t('super_admin.nav_kyc'), path: '/super-admin/verification', end: false },
       { icon: FileText, label: t('super_admin.nav_contracts'), path: '/super-admin/contracts', end: false },

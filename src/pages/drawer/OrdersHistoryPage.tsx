@@ -90,12 +90,22 @@ export default function OrdersHistoryPage() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-xs font-bold uppercase tracking-wider text-[#1a7c78]">
-                      {t(`yandex.status_${order.status}`, { defaultValue: order.status })}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#1a7c78]">
+                        {t(`yandex.status_${order.status}`, { defaultValue: order.status })}
+                      </span>
+                      {(order.orderMode === 'brigada' || (order.workerCount ?? 1) > 1) && (
+                        <span className="rounded-md bg-[#102833] px-2 py-0.5 text-[10px] font-extrabold text-[#c6a15b]">
+                          {t('yandex.brigade_badge', { count: order.workerCount || 15 })}
+                        </span>
+                      )}
                     </div>
                     <h2 className="text-base font-extrabold text-foreground">
                       {t(`services.${order.serviceType}`)} · {t(`durations.${order.durationType}`)}
                     </h2>
+                    {order.brigadeName && (
+                      <p className="text-xs font-bold text-[#1a7c78] mt-0.5">{order.brigadeName}</p>
+                    )}
                     {partnerName && (
                       <p className="text-xs text-muted-foreground mt-0.5">{partnerName}</p>
                     )}

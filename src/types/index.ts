@@ -360,6 +360,27 @@ export type YandexServiceType =
 
 export type YandexDurationType = 'hourly' | 'half_day' | 'full_day';
 
+export type OrderMode = 'single' | 'brigada';
+
+export interface Brigade {
+  id: string;
+  name: string;
+  leaderId?: string | null;
+  leaderName: string;
+  leaderPhone?: string | null;
+  district: string;
+  region?: string;
+  serviceType: YandexServiceType;
+  specialtyNote?: string | null;
+  memberCount: number;
+  rating: number;
+  completedOrders: number;
+  isVerified: boolean;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export type OrderLifecycleStatus =
   | 'qidirilmoqda'
   | 'taklif_yuborildi'
@@ -412,6 +433,10 @@ export interface YandexOrder {
   cancelledById?: string | null;
   note?: string | null;
   district?: string | null;
+  orderMode?: OrderMode;
+  workerCount?: number;
+  brigadeId?: string | null;
+  brigadeName?: string | null;
   statusHistory?: Array<{ status: string; at: string; byRole?: string; reason?: string }>;
   createdAt: string;
   updatedAt: string;
@@ -468,6 +493,10 @@ export interface WorkerOffer {
   district?: string | null;
   employerName?: string;
   employerRating?: number;
+  orderMode?: OrderMode;
+  workerCount?: number;
+  brigadeId?: string | null;
+  brigadeName?: string | null;
 }
 
 export interface WorkerLiveStatus {

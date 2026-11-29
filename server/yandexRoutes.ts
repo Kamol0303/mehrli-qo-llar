@@ -6,6 +6,7 @@ import { makeUser, nowIso, normalizeEmail, normalizePhone, splitName } from './d
 import {
   YANDEX_DURATION_TYPES,
   YANDEX_SERVICE_TYPES,
+  NO_EXPIRY_ISO,
   acceptOfferAtomic,
   assignOrderToWorkerByAdmin,
   dispatchNextOfferForOrder,
@@ -16,6 +17,14 @@ import {
   sweepExpiredOffersAndLocations,
   updateWorkerGeoRow,
 } from './matching';
+import {
+  DEFAULT_BRIGADE_WORKERS,
+  MAX_BRIGADE_WORKERS,
+  MIN_BRIGADE_WORKERS,
+  computeOrderTotalRate,
+  normalizeOrderMode,
+  parseBrigadeWorkerCount,
+} from './brigadeUtils';
 import {
   canTransitionOrder,
   isOrderState,
@@ -102,6 +111,10 @@ function formatOrderRow(row: Record<string, unknown>, opts: { includeExactEmploy
     cancelledById: row.cancelled_by_id ? String(row.cancelled_by_id) : null,
     note: row.note ? String(row.note) : null,
     district: row.district ? String(row.district) : null,
+    orderMode: normalizeOrderMode(row.order_mode),
+    workerCount: Math.max(1, Number(row.worker_count || 1)),
+    brigadeId: row.brigade_id ? String(row.brigade_id) : null,
+    brigadeName: row.brigade_name ? String(row.brigade_name) : null,
     statusHistory: (() => {
       try {
         return JSON.parse(String(row.status_history || '[]'));
@@ -123,6 +136,27 @@ function formatOrderRow(row: Record<string, unknown>, opts: { includeExactEmploy
       : null,
   };
   return out;
+}
+
+function formatBrigadeRow(row: Record<string, unknown>, opts: { includePhone: boolean }) {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    leaderId: row.leader_id ? String(row.leader_id) : null,
+    leaderName: String(row.leader_name || ''),
+    leaderPhone: opts.includePhone && row.leader_phone ? String(row.leader_phone) : null,
+    district: String(row.district || 'Samarqand shahar'),
+    region: String(row.region || 'Samarqand viloyati'),
+    serviceType: String(row.service_type || 'other'),
+    specialtyNote: row.specialty_note ? String(row.specialty_note) : null,
+    memberCount: Math.max(MIN_BRIGADE_WORKERS, Number(row.member_count || DEFAULT_BRIGADE_WORKERS)),
+    rating: Number(row.rating || 4.9),
+    completedOrders: Number(row.completed_orders || 0),
+    isVerified: Boolean(row.is_verified),
+    isActive: Boolean(row.is_active),
+    createdAt: String(row.created_at || ''),
+    updatedAt: String(row.updated_at || ''),
+  };
 }
 
 export function attachYandexRoutes(router: express.Router, deps: YandexRouterDeps): void {
@@ -283,6 +317,36 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
         rateSom: Number(r.rate_som),
         updatedAt: r.updated_at,
       })),
+    });
+  });
+
+  // --- PUBLIC / AUTHENTICATED BRIGADE DIRECTORY (15-20+ worker teams) ---
+  router.get('/brigades', (req, res) => {
+    const auth = getAuth(req);
+    const serviceType = req.query.serviceType ? String(req.query.serviceType).trim() : '';
+    const district = req.query.district ? String(req.query.district).trim().toLowerCase() : '';
+    const minMembers = req.query.minMembers ? Math.max(0, Math.round(Number(req.query.minMembers) || 0)) : 0;
+
+    const rows = sqlite
+      .prepare(
+        `SELECT id, name, leader_id, leader_name, leader_phone, district, region,
+                service_type, specialty_note, member_count, rating, completed_orders,
+                is_verified, is_active, created_at, updated_at
+         FROM ishchi_brigadalar
+         WHERE is_active = 1
+         ORDER BY is_verified DESC, rating DESC, member_count DESC, created_at DESC`,
+      )
+      .all() as Array<Record<string, unknown>>;
+
+    const filtered = rows.filter((r) => {
+      if (serviceType && serviceType !== 'all' && String(r.service_type) !== serviceType) return false;
+      if (district && !String(r.district || '').toLowerCase().includes(district)) return false;
+      if (minMembers > 0 && Number(r.member_count || 0) < minMembers) return false;
+      return true;
+    });
+
+    res.json({
+      brigades: filtered.map((r) => formatBrigadeRow(r, { includePhone: Boolean(auth) })),
     });
   });
 
@@ -491,7 +555,8 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
     const row = sqlite
       .prepare(
         `SELECT o.*, b.service_type, b.duration_type, b.payment_method, b.recommended_rate,
-                b.district, b.employer_id, b.employer_name, u.rating as employer_rating
+                b.district, b.employer_id, b.employer_name, b.order_mode, b.worker_count,
+                b.brigade_id, b.brigade_name, u.rating as employer_rating
          FROM buyurtma_takliflari o
          JOIN ish_buyurtmasi b ON b.id = o.order_id
          LEFT JOIN users u ON u.id = b.employer_id
@@ -524,6 +589,10 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
         district: row.district ? String(row.district) : null,
         employerName: row.employer_name ? String(row.employer_name) : 'Ish beruvchi',
         employerRating: Number(row.employer_rating || 5),
+        orderMode: normalizeOrderMode(row.order_mode),
+        workerCount: Math.max(1, Number(row.worker_count || 1)),
+        brigadeId: row.brigade_id ? String(row.brigade_id) : null,
+        brigadeName: row.brigade_name ? String(row.brigade_name) : null,
         // PRIVACY: exact lat/lng and address_text are withheld until offer acceptance
       },
     });
@@ -687,15 +756,59 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
       });
     }
 
+    const orderMode = normalizeOrderMode(req.body?.orderMode);
+    const requestedBrigadeId = req.body?.brigadeId ? String(req.body.brigadeId).trim().slice(0, 80) : null;
+
+    let brigadeRow: Record<string, unknown> | undefined;
+    let workerCount = 1;
+    let brigadeId: string | null = null;
+    let brigadeName: string | null = null;
+
+    if (orderMode === 'brigada') {
+      if (requestedBrigadeId) {
+        brigadeRow = sqlite
+          .prepare('SELECT * FROM ishchi_brigadalar WHERE id = ? AND is_active = 1')
+          .get(requestedBrigadeId) as Record<string, unknown> | undefined;
+        if (!brigadeRow) {
+          return res.status(404).json({ message: 'Tanlangan brigada topilmadi yoki faol emas' });
+        }
+        brigadeId = String(brigadeRow.id);
+        brigadeName = String(brigadeRow.name);
+      }
+
+      if (req.body?.workerCount !== undefined && req.body?.workerCount !== null && req.body?.workerCount !== '') {
+        const parsedCount = parseBrigadeWorkerCount(req.body.workerCount);
+        if (parsedCount === null) {
+          return res.status(400).json({
+            message: `Brigada ishchilari soni ${MIN_BRIGADE_WORKERS} dan ${MAX_BRIGADE_WORKERS} gacha bo‘lishi kerak`,
+          });
+        }
+        workerCount = parsedCount;
+      } else if (brigadeRow) {
+        workerCount = parseBrigadeWorkerCount(brigadeRow.member_count) ?? DEFAULT_BRIGADE_WORKERS;
+      } else {
+        workerCount = DEFAULT_BRIGADE_WORKERS;
+      }
+    }
+
     const tariffRow = sqlite
       .prepare('SELECT rate_som FROM tarif_stavkalari WHERE service_type = ? AND duration_type = ?')
       .get(serviceType, durationType) as { rate_som?: number } | undefined;
-    const recommendedRate = Number(tariffRow?.rate_som ?? 50000);
+    const unitRate = Number(tariffRow?.rate_som ?? 50000);
+    const recommendedRate = computeOrderTotalRate(unitRate, orderMode, workerCount);
     const settings = getMatchingSettings(sqlite);
 
     const now = nowIso();
     const orderId = `ord_${randomUUID().slice(0, 10)}`;
-    const history = [{ status: 'qidirilmoqda', at: now }];
+    const history: Array<{ status: string; at: string; note?: string }> = [
+      {
+        status: 'qidirilmoqda',
+        at: now,
+        ...(orderMode === 'brigada'
+          ? { note: brigadeName ? `Brigada: ${brigadeName} (${workerCount} kishi)` : `Brigada (${workerCount} kishi)` }
+          : {}),
+      },
+    ];
 
     sqlite
       .prepare(
@@ -703,8 +816,9 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
            id, employer_id, employer_name, service_type, duration_type, payment_method,
            recommended_rate, agreed_rate, lat, lng, address_text, district, note,
            status, current_radius_km, search_step, contract_signed, employer_rated, worker_rated,
+           order_mode, worker_count, brigade_id, brigade_name,
            status_history, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'qidirilmoqda', ?, 0, 0, 0, 0, ?, ?, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'qidirilmoqda', ?, 0, 0, 0, 0, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         orderId,
@@ -721,31 +835,141 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
         district,
         note,
         settings.initialRadiusKm,
+        orderMode,
+        workerCount,
+        brigadeId,
+        brigadeName,
         JSON.stringify(history),
         now,
         now,
       );
 
-    // Immediately run first sequential match step
-    const dispatch = dispatchNextOfferForOrder(sqlite, orderId);
-    if (dispatch?.offer) {
-      realtimeHub.emitToUser(dispatch.offer.workerId, 'offer_received', {
-        offerId: dispatch.offer.id,
+    let dispatch: unknown = null;
+
+    if (orderMode === 'brigada') {
+      // Route brigade order directly to the chosen brigade's leader (or best matching active brigade leader).
+      // If no leader is currently free, keep order open in 'qidirilmoqda' for Super Admin dispatch (never expire).
+      let targetBrigade = brigadeRow;
+      if (!targetBrigade) {
+        const candidates = sqlite
+          .prepare(
+            `SELECT b.* FROM ishchi_brigadalar b
+             LEFT JOIN users u ON u.id = b.leader_id
+             WHERE b.is_active = 1
+               AND b.leader_id IS NOT NULL
+               AND u.id IS NOT NULL
+               AND u.role = 'worker'
+               AND u.is_blocked = 0
+             ORDER BY
+               CASE WHEN b.service_type = ? THEN 0 WHEN b.service_type = 'other' THEN 1 ELSE 2 END,
+               ABS(b.member_count - ?) ASC,
+               b.rating DESC
+             LIMIT 5`,
+          )
+          .all(serviceType, workerCount) as Array<Record<string, unknown>>;
+        targetBrigade = candidates[0];
+      }
+
+      const leaderId = targetBrigade?.leader_id ? String(targetBrigade.leader_id) : null;
+      const leaderUser = leaderId ? db.getUserById(leaderId) : null;
+      if (targetBrigade && leaderId && leaderUser && leaderUser.role === 'worker' && !leaderUser.isBlocked) {
+        const offerId = `ofr_${randomUUID().slice(0, 10)}`;
+        const resolvedName = String(targetBrigade.name);
+        sqlite
+          .prepare(
+            `INSERT INTO buyurtma_takliflari (
+               id, order_id, worker_id, status, score, distance_km, eta_min, search_radius_km, expires_at, created_at
+             ) VALUES (?, ?, ?, 'kutilmoqda', 100, 2.0, 15, 0, ?, ?)`,
+          )
+          .run(offerId, orderId, leaderId, NO_EXPIRY_ISO, now);
+
+        history.push({
+          status: 'taklif_yuborildi',
+          at: now,
+          note: `${resolvedName} (${workerCount} kishi) brigadasiga so‘rov yuborildi`,
+        });
+
+        sqlite
+          .prepare(
+            `UPDATE ish_buyurtmasi
+             SET status = 'taklif_yuborildi',
+                 brigade_id = COALESCE(brigade_id, ?),
+                 brigade_name = COALESCE(brigade_name, ?),
+                 status_history = ?,
+                 updated_at = ?
+             WHERE id = ?`,
+          )
+          .run(String(targetBrigade.id), resolvedName, JSON.stringify(history), now, orderId);
+
+        realtimeHub.emitToUser(leaderId, 'offer_received', {
+          offerId,
+          orderId,
+          orderMode: 'brigada',
+          workerCount,
+          brigadeName: resolvedName,
+        });
+        dispatchPushEvent(db, {
+          userId: leaderId,
+          title: `Yangi brigada buyurtmasi (${workerCount} kishi)!`,
+          message: `${resolvedName} uchun yangi buyurtma · ${recommendedRate.toLocaleString('uz-UZ')} so‘m`,
+          eventType: 'new_offer',
+          orderId,
+          link: '/',
+        });
+
+        dispatch = {
+          orderId,
+          orderStatus: 'taklif_yuborildi',
+          radiusKm: settings.initialRadiusKm,
+          expanded: false,
+          offer: {
+            id: offerId,
+            orderId,
+            workerId: leaderId,
+            status: 'kutilmoqda',
+            score: 100,
+            distanceKm: 2.0,
+            etaMin: 15,
+            searchRadiusKm: 0,
+            expiresAt: NO_EXPIRY_ISO,
+            createdAt: now,
+          },
+          expiredNow: false,
+          employerId: auth.userId,
+          serviceType,
+          durationType,
+          recommendedRate,
+        };
+      }
+      realtimeHub.emitToSuperAdmins('order_updated', {
         orderId,
+        status: dispatch ? 'taklif_yuborildi' : 'qidirilmoqda',
+        orderMode: 'brigada',
+        workerCount,
       });
-      dispatchPushEvent(db, {
-        userId: dispatch.offer.workerId,
-        title: 'Yangi ish so‘rovi!',
-        message: `Yangi buyurtma (${dispatch.offer.distanceKm.toFixed(1)} km) · ${recommendedRate.toLocaleString('uz-UZ')} so‘m`,
-        eventType: 'new_offer',
+    } else {
+      // Immediately run first sequential match step for single worker order
+      const singleDispatch = dispatchNextOfferForOrder(sqlite, orderId);
+      dispatch = singleDispatch;
+      if (singleDispatch?.offer) {
+        realtimeHub.emitToUser(singleDispatch.offer.workerId, 'offer_received', {
+          offerId: singleDispatch.offer.id,
+          orderId,
+        });
+        dispatchPushEvent(db, {
+          userId: singleDispatch.offer.workerId,
+          title: 'Yangi ish so‘rovi!',
+          message: `Yangi buyurtma (${singleDispatch.offer.distanceKm.toFixed(1)} km) · ${recommendedRate.toLocaleString('uz-UZ')} so‘m`,
+          eventType: 'new_offer',
+          orderId,
+          link: '/',
+        });
+      }
+      realtimeHub.emitToSuperAdmins('order_updated', {
         orderId,
-        link: '/',
+        status: singleDispatch?.orderStatus || 'qidirilmoqda',
       });
     }
-    realtimeHub.emitToSuperAdmins('order_updated', {
-      orderId,
-      status: dispatch?.orderStatus || 'qidirilmoqda',
-    });
 
     const createdRow = sqlite.prepare('SELECT * FROM ish_buyurtmasi WHERE id = ?').get(orderId) as Record<
       string,
@@ -1013,6 +1237,11 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
         sqlite
           .prepare(`UPDATE ishchi_holati SET active_order_id = NULL, updated_at = ? WHERE worker_id = ?`)
           .run(now, String(row.worker_id));
+      }
+      if (row.brigade_id) {
+        sqlite
+          .prepare(`UPDATE ishchi_brigadalar SET completed_orders = completed_orders + 1, updated_at = ? WHERE id = ?`)
+          .run(now, String(row.brigade_id));
       }
       // Wipe live coordinates immediately upon job completion
       sqlite.prepare('DELETE FROM live_order_locations WHERE order_id = ?').run(req.params.id);
@@ -1627,21 +1856,49 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
     });
   });
 
-  // Control Panel: Assign or route an order directly to a chosen worker (e.g. Karimova Dilnoza)
+  // Control Panel: Assign or route an order directly to a chosen worker or brigade
   router.post('/admin/orders/:id/assign', (req, res) => {
     const auth = requireSuperAdmin(req, res);
     if (!auth) return;
 
-    const workerId = String(req.body?.workerId || '').trim();
+    const brigadeIdInput = req.body?.brigadeId ? String(req.body.brigadeId).trim() : '';
+    let workerId = String(req.body?.workerId || '').trim();
     const mode: 'direct' | 'offer' = req.body?.mode === 'offer' ? 'offer' : 'direct';
+
+    let brigadeInfo: { id: string; name: string; memberCount: number } | null = null;
+    if (brigadeIdInput) {
+      const bRow = sqlite
+        .prepare('SELECT id, name, leader_id, member_count, is_active FROM ishchi_brigadalar WHERE id = ?')
+        .get(brigadeIdInput) as
+        | { id: string; name: string; leader_id: string | null; member_count: number; is_active: number }
+        | undefined;
+      if (!bRow) {
+        return res.status(404).json({ message: 'Tanlangan brigada topilmadi' });
+      }
+      brigadeInfo = {
+        id: String(bRow.id),
+        name: String(bRow.name),
+        memberCount: Math.max(MIN_BRIGADE_WORKERS, Number(bRow.member_count || DEFAULT_BRIGADE_WORKERS)),
+      };
+      if (!workerId) {
+        if (!bRow.leader_id) {
+          return res.status(400).json({
+            message: 'Bu brigadaga ishchi-yetakchi hisobi biriktirilmagan. Avval brigadani tahrirlab yetakchi tanlang.',
+          });
+        }
+        workerId = String(bRow.leader_id);
+      }
+    }
+
     if (!workerId) {
-      return res.status(400).json({ message: 'Ishchini tanlang' });
+      return res.status(400).json({ message: 'Ishchini yoki brigadani tanlang' });
     }
 
     const result = assignOrderToWorkerByAdmin(sqlite, {
       orderId: req.params.id,
       workerId,
       mode,
+      brigade: brigadeInfo,
     });
 
     if (!result.ok) {
@@ -1660,6 +1917,8 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
       details: {
         workerId: result.workerId,
         workerName: result.workerName,
+        brigadeId: brigadeInfo?.id || null,
+        brigadeName: brigadeInfo?.name || null,
         mode,
         orderStatus: result.orderStatus,
       },
@@ -2455,5 +2714,265 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
         createdAt: String(r.created_at),
       })),
     });
+  });
+
+  // 14. Super Admin Brigades CRUD (15-20+ worker teams management)
+  router.get('/admin/brigades', (req, res) => {
+    const auth = requireSuperAdmin(req, res);
+    if (!auth) return;
+    const rows = sqlite
+      .prepare(
+        `SELECT id, name, leader_id, leader_name, leader_phone, district, region,
+                service_type, specialty_note, member_count, rating, completed_orders,
+                is_verified, is_active, created_at, updated_at
+         FROM ishchi_brigadalar
+         ORDER BY is_active DESC, rating DESC, member_count DESC, created_at DESC`,
+      )
+      .all() as Array<Record<string, unknown>>;
+
+    res.json({
+      brigades: rows.map((r) => formatBrigadeRow(r, { includePhone: true })),
+    });
+  });
+
+  router.post('/admin/brigades', (req, res) => {
+    const auth = requireSuperAdmin(req, res);
+    if (!auth) return;
+
+    const name = String(req.body?.name || '').trim().slice(0, 120);
+    if (name.length < 2) {
+      return res.status(400).json({ message: 'Brigada nomini kamida 2 ta belgi bilan kiriting' });
+    }
+
+    const serviceType = String(req.body?.serviceType || 'other').trim();
+    if (!(YANDEX_SERVICE_TYPES as readonly string[]).includes(serviceType)) {
+      return res.status(400).json({ message: 'Noto‘g‘ri xizmat turi' });
+    }
+
+    const memberCount = parseBrigadeWorkerCount(req.body?.memberCount ?? DEFAULT_BRIGADE_WORKERS);
+    if (memberCount === null) {
+      return res.status(400).json({
+        message: `Ishchilar soni ${MIN_BRIGADE_WORKERS} dan ${MAX_BRIGADE_WORKERS} gacha bo‘lishi kerak`,
+      });
+    }
+
+    const leaderIdInput = req.body?.leaderId ? String(req.body.leaderId).trim() : null;
+    let leaderId: string | null = null;
+    let leaderName = String(req.body?.leaderName || '').trim().slice(0, 120);
+    let leaderPhoneRaw = String(req.body?.leaderPhone || '').trim();
+
+    if (leaderIdInput) {
+      const leaderUser = db.getUserById(leaderIdInput);
+      if (!leaderUser || leaderUser.role !== 'worker') {
+        return res.status(400).json({ message: 'Tanlangan brigada yetakchisi topilmadi' });
+      }
+      leaderId = leaderUser.id;
+      if (!leaderName) leaderName = leaderUser.fullName;
+      if (!leaderPhoneRaw && leaderUser.phoneNumber) leaderPhoneRaw = leaderUser.phoneNumber;
+    }
+
+    if (leaderName.length < 2) {
+      return res.status(400).json({ message: 'Brigada yetakchisi ismini kiriting' });
+    }
+
+    let leaderPhone: string | null = null;
+    if (leaderPhoneRaw) {
+      const normalized = normalizePhone(leaderPhoneRaw);
+      if (!UZ_PHONE_REGEX.test(normalized)) {
+        return res.status(400).json({ message: 'Telefon raqami +998XXXXXXXXX formatida bo‘lishi kerak' });
+      }
+      leaderPhone = normalized;
+    }
+
+    const district = String(req.body?.district || 'Samarqand shahar').trim().slice(0, 80) || 'Samarqand shahar';
+    const region = String(req.body?.region || 'Samarqand viloyati').trim().slice(0, 80) || 'Samarqand viloyati';
+    const specialtyNote = req.body?.specialtyNote ? String(req.body.specialtyNote).trim().slice(0, 400) : null;
+    const isVerified = req.body?.isVerified === undefined ? 1 : req.body.isVerified ? 1 : 0;
+    const isActive = req.body?.isActive === undefined ? 1 : req.body.isActive ? 1 : 0;
+
+    const id = `brig_${randomUUID().slice(0, 10)}`;
+    const now = nowIso();
+
+    sqlite
+      .prepare(
+        `INSERT INTO ishchi_brigadalar (
+           id, name, leader_id, leader_name, leader_phone, district, region,
+           service_type, specialty_note, member_count, member_ids_json,
+           rating, completed_orders, is_verified, is_active, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 4.9, 0, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        name,
+        leaderId,
+        leaderName,
+        leaderPhone,
+        district,
+        region,
+        serviceType,
+        specialtyNote,
+        memberCount,
+        isVerified,
+        isActive,
+        now,
+        now,
+      );
+
+    logAdmin(auth.userId, 'CREATE_BRIGADE', {
+      targetType: 'brigade',
+      targetId: id,
+      details: { name, memberCount, district, serviceType, leaderId },
+    });
+
+    const created = sqlite.prepare('SELECT * FROM ishchi_brigadalar WHERE id = ?').get(id) as Record<string, unknown>;
+    res.status(201).json({ brigade: formatBrigadeRow(created, { includePhone: true }) });
+  });
+
+  router.patch('/admin/brigades/:id', (req, res) => {
+    const auth = requireSuperAdmin(req, res);
+    if (!auth) return;
+
+    const existing = sqlite
+      .prepare('SELECT * FROM ishchi_brigadalar WHERE id = ?')
+      .get(req.params.id) as Record<string, unknown> | undefined;
+    if (!existing) {
+      return res.status(404).json({ message: 'Brigada topilmadi' });
+    }
+
+    const name =
+      req.body?.name !== undefined ? String(req.body.name).trim().slice(0, 120) : String(existing.name);
+    if (name.length < 2) {
+      return res.status(400).json({ message: 'Brigada nomini kamida 2 ta belgi bilan kiriting' });
+    }
+
+    const serviceType =
+      req.body?.serviceType !== undefined ? String(req.body.serviceType).trim() : String(existing.service_type);
+    if (!(YANDEX_SERVICE_TYPES as readonly string[]).includes(serviceType)) {
+      return res.status(400).json({ message: 'Noto‘g‘ri xizmat turi' });
+    }
+
+    let memberCount = Number(existing.member_count || DEFAULT_BRIGADE_WORKERS);
+    if (req.body?.memberCount !== undefined) {
+      const parsed = parseBrigadeWorkerCount(req.body.memberCount);
+      if (parsed === null) {
+        return res.status(400).json({
+          message: `Ishchilar soni ${MIN_BRIGADE_WORKERS} dan ${MAX_BRIGADE_WORKERS} gacha bo‘lishi kerak`,
+        });
+      }
+      memberCount = parsed;
+    }
+
+    let leaderId: string | null = existing.leader_id ? String(existing.leader_id) : null;
+    if (req.body?.leaderId !== undefined) {
+      const rawLeader = req.body.leaderId ? String(req.body.leaderId).trim() : '';
+      if (!rawLeader) {
+        leaderId = null;
+      } else {
+        const leaderUser = db.getUserById(rawLeader);
+        if (!leaderUser || leaderUser.role !== 'worker') {
+          return res.status(400).json({ message: 'Tanlangan brigada yetakchisi topilmadi' });
+        }
+        leaderId = leaderUser.id;
+      }
+    }
+
+    const leaderName =
+      req.body?.leaderName !== undefined
+        ? String(req.body.leaderName).trim().slice(0, 120)
+        : String(existing.leader_name || '');
+    if (leaderName.length < 2) {
+      return res.status(400).json({ message: 'Brigada yetakchisi ismini kiriting' });
+    }
+
+    let leaderPhone: string | null = existing.leader_phone ? String(existing.leader_phone) : null;
+    if (req.body?.leaderPhone !== undefined) {
+      const rawPhone = String(req.body.leaderPhone || '').trim();
+      if (!rawPhone) {
+        leaderPhone = null;
+      } else {
+        const normalized = normalizePhone(rawPhone);
+        if (!UZ_PHONE_REGEX.test(normalized)) {
+          return res.status(400).json({ message: 'Telefon raqami +998XXXXXXXXX formatida bo‘lishi kerak' });
+        }
+        leaderPhone = normalized;
+      }
+    }
+
+    const district =
+      req.body?.district !== undefined
+        ? String(req.body.district).trim().slice(0, 80) || 'Samarqand shahar'
+        : String(existing.district || 'Samarqand shahar');
+    const region =
+      req.body?.region !== undefined
+        ? String(req.body.region).trim().slice(0, 80) || 'Samarqand viloyati'
+        : String(existing.region || 'Samarqand viloyati');
+    const specialtyNote =
+      req.body?.specialtyNote !== undefined
+        ? (String(req.body.specialtyNote).trim().slice(0, 400) || null)
+        : (existing.specialty_note ? String(existing.specialty_note) : null);
+    const isVerified =
+      req.body?.isVerified !== undefined ? (req.body.isVerified ? 1 : 0) : Number(existing.is_verified || 0);
+    const isActive =
+      req.body?.isActive !== undefined ? (req.body.isActive ? 1 : 0) : Number(existing.is_active || 0);
+
+    const now = nowIso();
+    sqlite
+      .prepare(
+        `UPDATE ishchi_brigadalar
+         SET name = ?, leader_id = ?, leader_name = ?, leader_phone = ?,
+             district = ?, region = ?, service_type = ?, specialty_note = ?,
+             member_count = ?, is_verified = ?, is_active = ?, updated_at = ?
+         WHERE id = ?`,
+      )
+      .run(
+        name,
+        leaderId,
+        leaderName,
+        leaderPhone,
+        district,
+        region,
+        serviceType,
+        specialtyNote,
+        memberCount,
+        isVerified,
+        isActive,
+        now,
+        req.params.id,
+      );
+
+    logAdmin(auth.userId, 'UPDATE_BRIGADE', {
+      targetType: 'brigade',
+      targetId: req.params.id,
+      details: { name, memberCount, district, serviceType, isActive: Boolean(isActive) },
+    });
+
+    const updated = sqlite.prepare('SELECT * FROM ishchi_brigadalar WHERE id = ?').get(req.params.id) as Record<
+      string,
+      unknown
+    >;
+    res.json({ brigade: formatBrigadeRow(updated, { includePhone: true }) });
+  });
+
+  router.delete('/admin/brigades/:id', (req, res) => {
+    const auth = requireSuperAdmin(req, res);
+    if (!auth) return;
+
+    const existing = sqlite
+      .prepare('SELECT id, name FROM ishchi_brigadalar WHERE id = ?')
+      .get(req.params.id) as { id: string; name: string } | undefined;
+    if (!existing) {
+      return res.status(404).json({ message: 'Brigada topilmadi' });
+    }
+
+    sqlite.prepare('UPDATE ish_buyurtmasi SET brigade_id = NULL WHERE brigade_id = ?').run(req.params.id);
+    sqlite.prepare('DELETE FROM ishchi_brigadalar WHERE id = ?').run(req.params.id);
+
+    logAdmin(auth.userId, 'DELETE_BRIGADE', {
+      targetType: 'brigade',
+      targetId: req.params.id,
+      details: { name: existing.name },
+    });
+
+    res.json({ success: true });
   });
 }
