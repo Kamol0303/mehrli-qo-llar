@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Briefcase, Eye, FileText, Loader2, MapPin, RefreshCw, Send, Star, UserCheck, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Briefcase, Eye, FileText, Loader2, MapPin, RefreshCw, Search, Send, Star, UserCheck, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import DashboardLayout from '../../components/DashboardLayout';
@@ -19,6 +19,7 @@ export default function SuperAdminOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [serviceFilter, setServiceFilter] = useState('');
+  const [search, setSearch] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [detailLoading, setDetailLoading] = useState(false);
@@ -67,6 +68,20 @@ export default function SuperAdminOrdersPage() {
   useEffect(() => {
     void loadOrders();
   }, [statusFilter, serviceFilter, dateFrom, dateTo]);
+
+  const filteredOrders = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return orders;
+    return orders.filter(
+      (o) =>
+        o.id.toLowerCase().includes(q) ||
+        (o.note || '').toLowerCase().includes(q) ||
+        (o.district || '').toLowerCase().includes(q) ||
+        (o.employerName || '').toLowerCase().includes(q) ||
+        (o.workerName || '').toLowerCase().includes(q) ||
+        t(`services.${o.serviceType}`).toLowerCase().includes(q),
+    );
+  }, [orders, search, t]);
 
   const openDetail = async (id: string) => {
     setDetailLoading(true);
@@ -118,17 +133,29 @@ export default function SuperAdminOrdersPage() {
             </div>
             <div>
               <h1 className="text-2xl font-black text-foreground tracking-tight">{t('super_admin.nav_orders')}</h1>
-              <p className="text-xs text-muted-foreground tabular-nums">{orders.length}</p>
+              <p className="text-xs text-muted-foreground tabular-nums">{filteredOrders.length}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => void loadOrders()}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-bold text-foreground hover:bg-secondary"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            {t('onboarding.refresh_kyc')}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('super_admin.search_orders_workers')}
+                className="w-full min-h-[40px] rounded-xl border border-border bg-card pl-9 pr-3 text-xs font-medium"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadOrders()}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-bold text-foreground hover:bg-secondary"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              {t('onboarding.refresh_kyc')}
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-2xl border border-border bg-card p-4">
@@ -195,11 +222,18 @@ export default function SuperAdminOrdersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {orders.map((o) => (
+                {filteredOrders.map((o) => (
                   <tr key={o.id} className="hover:bg-secondary/20">
                     <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">{o.id.slice(0, 8)}</td>
-                    <td className="px-4 py-3 font-bold text-foreground">
-                      {t(`services.${o.serviceType}`)} · {t(`durations.${o.durationType}`)}
+                    <td className="px-4 py-3">
+                      <div className="font-bold text-foreground">
+                        {t(`services.${o.serviceType}`)} · {t(`durations.${o.durationType}`)}
+                      </div>
+                      {(o.note || o.district) && (
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          {[o.note, o.district].filter(Boolean).join(' · ')}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3">{o.employerName || '—'}</td>
                     <td className="px-4 py-3">
@@ -213,8 +247,13 @@ export default function SuperAdminOrdersPage() {
                         ))}
                     </td>
                     <td className="px-4 py-3 font-bold tabular-nums">{formatSom(o.agreedRate || o.recommendedRate, i18n.language)}</td>
-                    <td className="px-4 py-3 font-bold text-[#1a7c78]">
-                      {t(`yandex.status_${o.status}`, { defaultValue: o.status })}
+                    <td className="px-4 py-3">
+                      <span className="font-bold text-[#1a7c78]">
+                        {t(`yandex.status_${o.status}`, { defaultValue: o.status })}
+                      </span>
+                      {(o.status === 'jarayonda' || o.status === 'qabul_qilindi') && (
+                        <p className="text-[10px] font-bold text-amber-700">{t('super_admin.occupied_badge')}</p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button
@@ -258,6 +297,9 @@ export default function SuperAdminOrdersPage() {
                     <div className="font-black text-base text-foreground">
                       {t(`services.${detail.order.serviceType}`)} · {t(`durations.${detail.order.durationType}`)}
                     </div>
+                    {detail.order.note && (
+                      <div className="font-medium text-foreground">{detail.order.note}</div>
+                    )}
                     <div className="font-bold text-[#1a7c78]">
                       {t(`yandex.status_${detail.order.status}`, { defaultValue: detail.order.status })}
                     </div>

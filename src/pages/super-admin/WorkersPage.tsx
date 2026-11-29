@@ -1,20 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Ban, CheckCircle, Loader2, Pencil, RefreshCw, Search, ShieldCheck, Star, Trash2, Users } from 'lucide-react';
+import { Ban, CheckCircle, Loader2, Pencil, RefreshCw, Search, ShieldCheck, Star, Trash2, UserPlus, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../../components/DashboardLayout';
 import AdminUserEditModal, { type EditableAdminUser } from '../../components/admin/AdminUserEditModal';
+import AdminUserCreateModal from '../../components/admin/AdminUserCreateModal';
 import { appConfirm } from '../../lib/appDialog';
 import { api } from '../../lib/api';
+import { formatSom } from '../../constants/yandexServices';
 
 type AdminWorkerRow = Awaited<ReturnType<typeof api.adminYandex.workers>>['workers'][number];
 
 export default function SuperAdminWorkersPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [workers, setWorkers] = useState<AdminWorkerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<EditableAdminUser | null>(null);
+  const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const load = async () => {
@@ -97,6 +100,14 @@ export default function SuperAdminWorkersPage() {
             </div>
             <button
               type="button"
+              onClick={() => setCreating(true)}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#1a7c78] px-4 text-xs font-extrabold text-white hover:bg-[#146460]"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              {t('super_admin.add_person')}
+            </button>
+            <button
+              type="button"
               onClick={() => void load()}
               className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-bold"
             >
@@ -130,6 +141,7 @@ export default function SuperAdminWorkersPage() {
                   <th className="px-4 py-3">{t('auth.full_name')}</th>
                   <th className="px-4 py-3">KYC</th>
                   <th className="px-4 py-3">{t('profile.rating')}</th>
+                  <th className="px-4 py-3">{t('drawer.earnings')}</th>
                   <th className="px-4 py-3">{t('super_admin.acceptance_col')}</th>
                   <th className="px-4 py-3">{t('contract.status')}</th>
                   <th className="px-4 py-3 text-right">{t('super_admin.action_col')}</th>
@@ -139,7 +151,12 @@ export default function SuperAdminWorkersPage() {
                 {filteredWorkers.map((w) => (
                   <tr key={w.uid} className="hover:bg-secondary/20">
                     <td className="px-4 py-3">
-                      <p className="font-extrabold text-foreground">{w.fullName}</p>
+                      <a
+                        href={`/worker/${w.uid}`}
+                        className="font-extrabold text-foreground hover:text-[#1a7c78] hover:underline"
+                      >
+                        {w.fullName}
+                      </a>
                       <p className="text-[11px] text-muted-foreground tabular-nums">
                         {w.phoneNumber || '—'} · {w.district || '—'}
                       </p>
@@ -158,6 +175,11 @@ export default function SuperAdminWorkersPage() {
                         <Star className="h-3.5 w-3.5 fill-[#c6a15b] text-[#c6a15b]" />
                         {Number(w.rating || 0).toFixed(1)} ({w.reviewCount})
                       </span>
+                    </td>
+                    <td className="px-4 py-3 font-bold tabular-nums text-[#1a7c78]">
+                      {w.completedJobs > 0
+                        ? `${w.completedJobs} · ${formatSom(w.totalEarnings || 0, i18n.language)}`
+                        : formatSom(w.totalEarnings || 0, i18n.language)}
                     </td>
                     <td className="px-4 py-3 font-bold tabular-nums">{w.acceptanceRate}% ({w.acceptedOffers}/{w.totalOffers})</td>
                     <td className="px-4 py-3">
@@ -228,6 +250,18 @@ export default function SuperAdminWorkersPage() {
           onSaved={() => {
             setEditing(null);
             setNotice({ type: 'success', text: t('super_admin.user_updated') });
+            void load();
+          }}
+        />
+      )}
+
+      {creating && (
+        <AdminUserCreateModal
+          defaultRole="worker"
+          onClose={() => setCreating(false)}
+          onCreated={(created) => {
+            setCreating(false);
+            setNotice({ type: 'success', text: t('super_admin.person_created', { name: created.fullName }) });
             void load();
           }}
         />

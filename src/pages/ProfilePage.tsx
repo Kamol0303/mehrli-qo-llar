@@ -3,18 +3,19 @@ import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { Profile, Review } from '../types';
-import { MapPin, Star, ShieldCheck, Award, MessageSquare, Phone, Briefcase } from 'lucide-react';
+import { MapPin, Star, ShieldCheck, Award, MessageSquare, Phone, Briefcase, Wallet } from 'lucide-react';
 import StarRow from '../components/StarRow';
 import Layout from '../components/Layout';
 import { useAuth } from '../hooks/useAuth';
 import { getDistrictKey } from '../lib/utils';
 import { SKILLS } from '../constants/categories';
+import { formatSom } from '../constants/yandexServices';
 import { mediaUrl, avatarFallback } from '../lib/mediaUrl';
 import { CoreIndicatorsCard } from '../components/profile/CoreIndicatorsCard';
 import { phoneTelHref } from '../lib/phoneLink';
 
 export default function ProfilePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { userId } = useParams();
   const { user: currentUser, profile: currentProfile } = useAuth();
   const [worker, setWorker] = React.useState<Profile | null>(null);
@@ -123,6 +124,9 @@ export default function ProfilePage() {
                     <span className="flex items-center"><Star size={18} className="mr-1.5 text-yellow-500 fill-current" /> {t('worker_profile.new')} (0 {t('worker_profile.ratings')})</span>
                   )}
                   <span className="flex items-center"><Briefcase size={18} className="mr-1.5 text-gray-400" /> {worker.completedJobs || 0} {t('worker_profile.completed_jobs')}</span>
+                  {(worker.role === 'worker' || (worker.totalEarnings || 0) > 0) && (
+                    <span className="flex items-center font-bold text-[#1a7c78]"><Wallet size={18} className="mr-1.5 text-[#1a7c78]" /> {formatSom(worker.totalEarnings || 0, i18n.language)}</span>
+                  )}
                 </div>
 
                 <div className="mb-8">

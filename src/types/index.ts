@@ -94,6 +94,9 @@ export interface Profile {
   rating?: number;
   reviewCount?: number;
   completedJobs?: number;
+  totalEarnings?: number;
+  monthlyEarnings?: number;
+  avgPerJob?: number;
   education?: EducationRecord[];
   experience?: ExperienceRecord[];
   certificates?: CertificateRecord[];

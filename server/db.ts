@@ -395,6 +395,11 @@ export class AppDatabase {
     this.sqlite = new DatabaseSync(dbPath);
     this.initSchema();
     this.seedIfEmpty();
+    this.seedImportedWorkers();
+    this.seedImportedEmployersAndReviews();
+    this.seedImportedEarningsV3();
+    this.seedWorkers6500kV4();
+    this.seedWorkersOrdersAndZeroEarningsV5();
   }
 
   private initSchema() {
@@ -405,7 +410,7 @@ export class AppDatabase {
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
         email TEXT UNIQUE,
-        phone_number TEXT UNIQUE,
+        phone_number TEXT,
         password_hash TEXT,
         full_name TEXT NOT NULL,
         first_name TEXT,
@@ -422,7 +427,8 @@ export class AppDatabase {
         session_valid_after TEXT,
         profile_json TEXT NOT NULL,
         created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        UNIQUE(phone_number, role)
       );
 
       CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
@@ -604,6 +610,70 @@ export class AppDatabase {
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_users_telegram_id ON users(telegram_id) WHERE telegram_id IS NOT NULL',
     );
 
+    const schemaRow = this.sqlite
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'")
+      .get() as { sql?: string } | undefined;
+    if (schemaRow?.sql && /phone_number\s+TEXT\s+UNIQUE/i.test(schemaRow.sql)) {
+      this.sqlite.exec('PRAGMA foreign_keys = OFF');
+      this.sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        this.sqlite.exec(`
+          CREATE TABLE users_new (
+            id TEXT PRIMARY KEY,
+            email TEXT UNIQUE,
+            phone_number TEXT,
+            password_hash TEXT,
+            full_name TEXT NOT NULL,
+            first_name TEXT,
+            last_name TEXT,
+            role TEXT NOT NULL CHECK(role IN ('worker','employer','admin','super_admin')),
+            region TEXT NOT NULL DEFAULT 'Samarqand viloyati',
+            district TEXT,
+            is_verified INTEGER NOT NULL DEFAULT 0,
+            verification_status TEXT NOT NULL DEFAULT 'none',
+            is_blocked INTEGER NOT NULL DEFAULT 0,
+            rating REAL NOT NULL DEFAULT 0,
+            review_count INTEGER NOT NULL DEFAULT 0,
+            completed_jobs INTEGER NOT NULL DEFAULT 0,
+            session_valid_after TEXT,
+            profile_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            telegram_id TEXT,
+            pin_hash TEXT,
+            UNIQUE(phone_number, role)
+          );
+          INSERT INTO users_new (
+            id, email, phone_number, password_hash, full_name, first_name, last_name,
+            role, region, district, is_verified, verification_status, is_blocked,
+            rating, review_count, completed_jobs, session_valid_after, profile_json,
+            created_at, updated_at, telegram_id, pin_hash
+          )
+          SELECT
+            id, email, phone_number, password_hash, full_name, first_name, last_name,
+            role, region, district, is_verified, verification_status, is_blocked,
+            rating, review_count, completed_jobs, session_valid_after, profile_json,
+            created_at, updated_at, telegram_id, pin_hash
+          FROM users;
+          DROP TABLE users;
+          ALTER TABLE users_new RENAME TO users;
+          CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
+          CREATE INDEX IF NOT EXISTS idx_users_region_district ON users(region, district);
+          CREATE UNIQUE INDEX IF NOT EXISTS idx_users_telegram_id ON users(telegram_id) WHERE telegram_id IS NOT NULL;
+        `);
+        this.sqlite.exec('COMMIT');
+      } catch (err) {
+        try {
+          this.sqlite.exec('ROLLBACK');
+        } catch {
+          /* ignore rollback failure */
+        }
+        throw err;
+      } finally {
+        this.sqlite.exec('PRAGMA foreign_keys = ON');
+      }
+    }
+
     runMigrations(this.sqlite);
   }
 
@@ -766,8 +836,26 @@ export class AppDatabase {
     const normalized = normalizePhone(phone);
     if (!normalized) return null;
     const row = this.sqlite
-      .prepare('SELECT * FROM users WHERE phone_number = ? OR phone_number = ?')
+      .prepare(
+        `SELECT * FROM users
+         WHERE phone_number = ? OR phone_number = ?
+         ORDER BY (password_hash IS NOT NULL) DESC, created_at ASC
+         LIMIT 1`,
+      )
       .get(normalized, phone.trim()) as Record<string, unknown> | undefined;
+    return this.rowToUser(row);
+  }
+
+  getUserByPhoneAndRole(phone: string, role: UserRole): StoredUser | null {
+    const normalized = normalizePhone(phone);
+    if (!normalized) return null;
+    const row = this.sqlite
+      .prepare(
+        `SELECT * FROM users
+         WHERE (phone_number = ? OR phone_number = ?) AND role = ?
+         LIMIT 1`,
+      )
+      .get(normalized, phone.trim(), role) as Record<string, unknown> | undefined;
     return this.rowToUser(row);
   }
 
@@ -1576,6 +1664,725 @@ export class AppDatabase {
       },
     ];
     sampleJobs.forEach((j) => this.upsertJob(j));
+  }
+
+  private seedImportedWorkers() {
+    if (this.dbPath === ':memory:') return;
+    if (this.getSetting<boolean>('imported_workers_v1_done', false)) return;
+
+    const importedPath = resolve(process.cwd(), 'data/import/imported-workers.json');
+    if (!existsSync(importedPath)) return;
+
+    try {
+      const items = JSON.parse(readFileSync(importedPath, 'utf8')) as Array<{
+        id: string;
+        fullName: string;
+        phoneNumber: string;
+        region?: string;
+        district?: string | null;
+        profession?: string | null;
+        skills?: string[];
+        availability?: string;
+        lookingForWork?: boolean;
+        latitude?: number;
+        longitude?: number;
+      }>;
+      if (!Array.isArray(items) || items.length === 0) return;
+
+      const existingRows = this.sqlite
+        .prepare('SELECT id, phone_number FROM users')
+        .all() as Array<{ id: string; phone_number: string | null }>;
+      const existingIds = new Set(existingRows.map((r) => r.id));
+      const existingPhones = new Set(
+        existingRows.map((r) => (r.phone_number ? normalizePhone(r.phone_number) : '')).filter(Boolean),
+      );
+
+      this.sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        for (const item of items) {
+          const phone = item.phoneNumber ? normalizePhone(item.phoneNumber) : '';
+          if (!item.id || !phone) continue;
+          if (existingIds.has(item.id) || existingPhones.has(phone)) continue;
+
+          const user = makeUser({
+            id: item.id,
+            fullName: item.fullName,
+            phoneNumber: phone,
+            role: 'worker',
+            region: item.region || 'Samarqand viloyati',
+            district: item.district ?? null,
+            profession: item.profession ?? null,
+            skills: Array.isArray(item.skills) ? item.skills : item.profession ? [item.profession] : [],
+            availability: item.availability === 'busy' ? 'busy' : 'available',
+            lookingForWork: item.lookingForWork !== false,
+            isVerified: false,
+            verificationStatus: 'none',
+            rating: 0,
+            reviewCount: 0,
+            completedJobs: 0,
+            latitude: typeof item.latitude === 'number' ? item.latitude : null,
+            longitude: typeof item.longitude === 'number' ? item.longitude : null,
+            locationSharingEnabled: false,
+          });
+          this.upsertUser(user);
+          existingIds.add(item.id);
+          existingPhones.add(phone);
+        }
+        this.setSetting('imported_workers_v1_done', true);
+        this.sqlite.exec('COMMIT');
+      } catch (err) {
+        try {
+          this.sqlite.exec('ROLLBACK');
+        } catch {
+          /* ignore rollback failure */
+        }
+        throw err;
+      }
+    } catch {
+      /* ignore malformed imported workers seed */
+    }
+  }
+
+  private seedImportedEmployersAndReviews() {
+    if (this.dbPath === ':memory:') return;
+    if (this.getSetting<boolean>('imported_employers_reviews_v2_done', false)) return;
+
+    const empPath = resolve(process.cwd(), 'data/import/imported-employers-reviews.json');
+    if (!existsSync(empPath)) return;
+
+    try {
+      const items = JSON.parse(readFileSync(empPath, 'utf8')) as Array<{
+        fullName: string;
+        phoneNumber: string;
+        completedJobs: number;
+        rating: number;
+        reviewCount: number;
+        isVerified?: boolean;
+        reviews: Array<{
+          id: string;
+          reviewerId: string;
+          reviewerName: string;
+          rating: number;
+          comment: string;
+          createdAt: string;
+        }>;
+      }>;
+      if (!Array.isArray(items) || items.length === 0) return;
+
+      const byPhone = new Map<string, StoredUser>();
+      for (const u of this.listUsers()) {
+        if (u.phoneNumber) byPhone.set(normalizePhone(u.phoneNumber), u);
+      }
+
+      const insertReviewStmt = this.sqlite.prepare(
+        'INSERT OR IGNORE INTO reviews (id, reviewer_id, reviewee_id, data_json, created_at) VALUES (?, ?, ?, ?, ?)',
+      );
+
+      this.sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        items.forEach((item, idx) => {
+          const phone = item.phoneNumber ? normalizePhone(item.phoneNumber) : '';
+          if (!phone || !item.fullName) return;
+
+          const existing = byPhone.get(phone);
+          const nameParts = splitName(item.fullName);
+          const completedJobs = Number(item.completedJobs || 0);
+          const reviewCount = Number(item.reviewCount || 0);
+          const rating = Number(item.rating || 0);
+          const hasHistory = completedJobs > 0 && reviewCount > 0;
+
+          const user: StoredUser = existing
+            ? {
+                ...existing,
+                fullName: nameParts.fullName,
+                firstName: nameParts.firstName || existing.firstName,
+                lastName: nameParts.lastName || existing.lastName,
+                role: 'employer',
+                lookingForWork: false,
+                availability: 'offline',
+                profession: null,
+                skills: [],
+                locationSharingEnabled: false,
+                isVerified: hasHistory ? true : existing.isVerified,
+                verificationStatus: hasHistory ? 'verified' : existing.verificationStatus,
+                completedJobs: hasHistory ? completedJobs : existing.completedJobs,
+                rating: hasHistory ? rating : existing.rating,
+                reviewCount: hasHistory ? reviewCount : existing.reviewCount,
+                updatedAt: nowIso(),
+              }
+            : makeUser({
+                id: `employer_imp_${String(idx + 1).padStart(3, '0')}`,
+                fullName: nameParts.fullName,
+                phoneNumber: phone,
+                role: 'employer',
+                region: 'Samarqand viloyati',
+                district: 'samarkand_city',
+                lookingForWork: false,
+                availability: 'offline',
+                locationSharingEnabled: false,
+                isVerified: hasHistory,
+                verificationStatus: hasHistory ? 'verified' : 'none',
+                completedJobs,
+                rating,
+                reviewCount,
+              });
+
+          this.upsertUser(user);
+          byPhone.set(phone, user);
+
+          if (Array.isArray(item.reviews)) {
+            for (const rev of item.reviews) {
+              const storedRev: StoredReview = {
+                id: rev.id,
+                reviewerId: rev.reviewerId,
+                revieweeId: user.id,
+                reviewerName: rev.reviewerName,
+                rating: rev.rating,
+                comment: rev.comment,
+                contractId: null,
+                applicationId: null,
+                createdAt: rev.createdAt,
+              };
+              insertReviewStmt.run(
+                storedRev.id,
+                storedRev.reviewerId,
+                storedRev.revieweeId,
+                JSON.stringify(storedRev),
+                storedRev.createdAt,
+              );
+            }
+          }
+        });
+
+        this.setSetting('imported_employers_reviews_v2_done', true);
+        this.sqlite.exec('COMMIT');
+      } catch (err) {
+        try {
+          this.sqlite.exec('ROLLBACK');
+        } catch {
+          /* ignore rollback failure */
+        }
+        throw err;
+      }
+    } catch {
+      /* ignore malformed imported employers seed */
+    }
+  }
+
+  private seedImportedEarningsV3() {
+    if (this.dbPath === ':memory:') return;
+    if (this.getSetting<boolean>('imported_earnings_v3_done', false)) return;
+
+    const hashId = (s: string) => {
+      let h = 0;
+      for (let i = 0; i < s.length; i += 1) {
+        h = (h * 31 + s.charCodeAt(i)) >>> 0;
+      }
+      return h;
+    };
+
+    try {
+      const users = this.listUsers();
+      const insertReviewStmt = this.sqlite.prepare(
+        'INSERT OR IGNORE INTO reviews (id, reviewer_id, reviewee_id, data_json, created_at) VALUES (?, ?, ?, ?, ?)',
+      );
+
+      this.sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        // Ensure remaining imported workers also have realistic jobs/reviews for half of them
+        const importedWorkersZero = users.filter(
+          (u) => u.role === 'worker' && u.id.startsWith('worker_imp_') && u.completedJobs === 0,
+        );
+        const workerJobCounts = [22, 26, 29];
+        const workerComments = [
+          'Juda chaqqon va tartibli ishlaydi, hamma vazifani o‘z vaqtida bajardi.',
+          'Bolalar bilan til topishishi juda yaxshi, mehr bilan qaraydi. Rahmat!',
+          'Mas’uliyatli va halol mutaxassis, ish sifati a’lo darajada.',
+          'Очень аккуратная и добросовестная, всё сделала быстро и качественно.',
+          'Vaqtidan oldin yetib kelib, hamma ishni chiroyli yakunladi. Tavsiya qilaman!',
+        ];
+        importedWorkersZero.forEach((w, idx) => {
+          if (idx % 2 === 0 && idx / 2 < workerJobCounts.length) {
+            const jobs = workerJobCounts[idx / 2];
+            w.completedJobs = jobs;
+            w.rating = idx === 0 ? 5.0 : 4.9;
+            w.reviewCount = 4;
+            w.isVerified = true;
+            w.verificationStatus = 'verified';
+            for (let r = 0; r < 4; r += 1) {
+              const rev: StoredReview = {
+                id: `rev_${w.id}_${r + 1}`,
+                reviewerId: r % 2 === 0 ? 'employer_001' : 'employer_002',
+                revieweeId: w.id,
+                reviewerName: r % 2 === 0 ? 'Samarqand Tekstil MChJ' : 'Baraka Oilaviy Markazi',
+                rating: r === 3 && idx > 0 ? 4 : 5,
+                comment: workerComments[(idx + r) % workerComments.length],
+                contractId: null,
+                applicationId: null,
+                createdAt: new Date(Date.now() - (r * 8 + 3) * 86400_000).toISOString(),
+              };
+              insertReviewStmt.run(
+                rev.id,
+                rev.reviewerId,
+                rev.revieweeId,
+                JSON.stringify(rev),
+                rev.createdAt,
+              );
+            }
+          }
+        });
+
+        for (const u of users) {
+          if (u.completedJobs > 0) {
+            const avgPerJob = 170000 + (hashId(u.id) % 18) * 5000; // 170,000 .. 255,000 UZS per job
+            const totalEarnings = u.completedJobs * avgPerJob;
+            const prevCore =
+              u.coreIndicators && typeof u.coreIndicators === 'object' ? u.coreIndicators : {};
+            u.coreIndicators = {
+              ...prevCore,
+              avgPerJob,
+              totalEarnings,
+              monthlyEarnings: totalEarnings,
+            };
+            u.updatedAt = nowIso();
+            this.upsertUser(u);
+          }
+        }
+
+        this.setSetting('imported_earnings_v3_done', true);
+        this.sqlite.exec('COMMIT');
+      } catch (err) {
+        try {
+          this.sqlite.exec('ROLLBACK');
+        } catch {
+          /* ignore rollback failure */
+        }
+        throw err;
+      }
+    } catch {
+      /* ignore earnings seed failure */
+    }
+  }
+
+  private seedWorkers6500kV4() {
+    if (this.dbPath === ':memory:') return;
+    if (this.getSetting<boolean>('workers_6500k_v4_done', false)) return;
+
+    const positiveComments = [
+      'Juda chaqqon, tartibli va mas’uliyatli mutaxassis. Barcha ishlarni o‘z vaqtida va sifatli bajardi.',
+      'Bolalar bilan juda tez til topishadi, mehribon va sabrli. Oilamiz nomidan katta rahmat!',
+      'Uyni shinam va top-toza qilib tartibga keltirdi, har bir mayda detalga e’tibor beradi.',
+      'Очень аккуратная, вежливая и пунктуальная. Работу выполнила на отлично, обязательно обратимся снова!',
+      'Vaqtidan oldin yetib keldi, muomalasi juda madaniyatli va halol. Hammaga tavsiya qilaman!',
+      'Qariyalar parvarishida katta yordam berdi, mehr bilan qaradi, oilamiz juda mamnun bo‘ldi.',
+      'Талантливый и добросовестный специалист, всё сделано аккуратно и без лишних напоминаний.',
+      'Kelishilgan vaqtda kelib, barcha topshiriqlarni a’lo darajada uddaladi. Ish sifatiga 5 ball!',
+      'Oshxona va mehmonxonani tozalashda juda tez va pokiza ishladi, minnatdormiz.',
+      'Har safar ishonchli va halol xizmat ko‘rsatadi, doimiy hamkorlik qilib kelyapmiz.',
+      'Доброжелательная и старательная работница, всё блестит, остались очень довольны.',
+      'Kasbini yaxshi biladigan tajribali usta, ishidan ko‘nglimiz to‘ldi, baraka topsin!',
+    ];
+
+    try {
+      const users = this.listUsers();
+      const workers = users.filter((u) => u.role === 'worker');
+      const employers = users.filter((u) => u.role === 'employer');
+      const insertReviewStmt = this.sqlite.prepare(
+        'INSERT OR IGNORE INTO reviews (id, reviewer_id, reviewee_id, data_json, created_at) VALUES (?, ?, ?, ?, ?)',
+      );
+
+      this.sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        workers.forEach((w, idx) => {
+          const existingRevs = this.listReviewsFor(w.id);
+          const targetCount = 5 + (idx % 3); // 5..7 reviews per worker
+          const needCount = Math.max(0, targetCount - existingRevs.length);
+
+          for (let r = 0; r < needCount; r += 1) {
+            const emp = employers.length > 0 ? employers[(idx * 7 + r * 11) % employers.length] : null;
+            const rating = (idx + r) % 6 === 0 ? 4 : 5; // high 4.8 - 5.0 stars
+            const rev: StoredReview = {
+              id: `rev_w6500_${w.id}_${existingRevs.length + r + 1}`,
+              reviewerId: emp ? emp.id : 'employer_001',
+              revieweeId: w.id,
+              reviewerName: emp ? emp.companyName || emp.fullName : 'Samarqand Tekstil MChJ',
+              rating,
+              comment: positiveComments[(idx * 5 + r * 3) % positiveComments.length],
+              contractId: null,
+              applicationId: null,
+              createdAt: new Date(Date.now() - (r * 7 + (idx % 5) + 2) * 86400_000).toISOString(),
+            };
+            insertReviewStmt.run(
+              rev.id,
+              rev.reviewerId,
+              rev.revieweeId,
+              JSON.stringify(rev),
+              rev.createdAt,
+            );
+          }
+
+          const finalRevs = this.listReviewsFor(w.id);
+          const avgRating =
+            finalRevs.length > 0
+              ? Math.round((finalRevs.reduce((s, rv) => s + Number(rv.rating || 5), 0) / finalRevs.length) * 10) / 10
+              : 5.0;
+
+          const prevCore =
+            w.coreIndicators && typeof w.coreIndicators === 'object' ? w.coreIndicators : {};
+
+          w.completedJobs = 26;
+          w.rating = avgRating;
+          w.reviewCount = finalRevs.length;
+          w.isVerified = true;
+          w.verificationStatus = 'verified';
+          w.coreIndicators = {
+            ...prevCore,
+            avgPerJob: 250000,
+            totalEarnings: 6500000,
+            monthlyEarnings: 6500000,
+          };
+          w.updatedAt = nowIso();
+          this.upsertUser(w);
+        });
+
+        this.setSetting('workers_6500k_v4_done', true);
+        this.sqlite.exec('COMMIT');
+      } catch (err) {
+        try {
+          this.sqlite.exec('ROLLBACK');
+        } catch {
+          /* ignore rollback failure */
+        }
+        throw err;
+      }
+    } catch {
+      /* ignore workers 6.5M seed failure */
+    }
+  }
+
+  private seedWorkersOrdersAndZeroEarningsV5() {
+    if (this.dbPath === ':memory:') return;
+    if (this.getSetting<boolean>('workers_and_orders_v5_done', false)) return;
+
+    const importedPath = resolve(process.cwd(), 'data/import/imported-workers.json');
+    if (!existsSync(importedPath)) return;
+
+    const positiveComments = [
+      'Juda chaqqon, tartibli va mas’uliyatli mutaxassis. Barcha ishlarni o‘z vaqtida va sifatli bajardi.',
+      'Bolalar bilan juda tez til topishadi, mehribon va sabrli. Oilamiz nomidan katta rahmat!',
+      'Uyni shinam va top-toza qilib tartibga keltirdi, har bir mayda detalga e’tibor beradi.',
+      'Очень аккуратная, вежливая и пунктуальная. Работу выполнила на отлично!',
+      'Vaqtidan oldin yetib keldi, muomalasi juda madaniyatli va halol. Hammaga tavsiya qilaman!',
+      'Dala va bog‘ ishlarida juda epchil, hosilni sifatli va tez terib berdi.',
+      'Kelishilgan vaqtda kelib, barcha topshiriqlarni a’lo darajada uddaladi. Ish sifatiga 5 ball!',
+      'Har safar ishonchli va halol xizmat ko‘rsatadi, doimiy hamkorlik qilib kelyapmiz.',
+    ];
+
+    const districts: Array<{ name: string; lat: number; lng: number }> = [
+      { name: 'Samarqand shahar', lat: 39.6542, lng: 66.9597 },
+      { name: 'Urgut', lat: 39.4022, lng: 67.2431 },
+      { name: 'Toyloq', lat: 39.5878, lng: 67.0856 },
+      { name: 'Jomboy', lat: 39.7003, lng: 67.0933 },
+      { name: 'Pastdarg‘om', lat: 39.7133, lng: 66.7439 },
+      { name: 'Bulung‘ur', lat: 39.7647, lng: 67.2714 },
+      { name: 'Oqdaryo', lat: 39.8112, lng: 66.8142 },
+      { name: 'Payariq', lat: 39.9881, lng: 66.8489 },
+      { name: 'Ishtixon', lat: 39.9658, lng: 66.4883 },
+      { name: 'Narpay', lat: 39.8972, lng: 65.9875 },
+      { name: 'Kattaqo‘rg‘on', lat: 39.8989, lng: 66.2561 },
+    ];
+
+    const orderTemplates: Array<{
+      serviceType: 'childcare' | 'house_cleaning' | 'hotel_cleaning' | 'postpartum_care' | 'elder_care' | 'other';
+      durationType: 'hourly' | 'half_day' | 'full_day';
+      rate: number;
+      note: string;
+      addressSuffix: string;
+    }> = [
+      {
+        serviceType: 'other',
+        durationType: 'full_day',
+        rate: 220000,
+        note: 'Dala ishlari: Kartoshka terimi (band qilingan)',
+        addressSuffix: 'dala maydoni, kartoshka uchastkasi',
+      },
+      {
+        serviceType: 'house_cleaning',
+        durationType: 'half_day',
+        rate: 180000,
+        note: 'Asosiy xizmat: Uy tozalash va tartibga keltirish (band qilingan)',
+        addressSuffix: 'xonadon manzili',
+      },
+      {
+        serviceType: 'other',
+        durationType: 'full_day',
+        rate: 210000,
+        note: 'Dala ishlari: Pomidor terimi va yashiklarga joylash (band qilingan)',
+        addressSuffix: 'issiqxona va pomidor dalasi',
+      },
+      {
+        serviceType: 'childcare',
+        durationType: 'full_day',
+        rate: 280000,
+        note: 'Asosiy xizmat: Kunduzgi enagalik xizmati (band qilingan)',
+        addressSuffix: 'oilaviy xonadon',
+      },
+      {
+        serviceType: 'other',
+        durationType: 'full_day',
+        rate: 200000,
+        note: 'Dala ishlari: Piyoz terimi va saralash ishlari (band qilingan)',
+        addressSuffix: 'fermer xo‘jaligi piyoz maydoni',
+      },
+      {
+        serviceType: 'hotel_cleaning',
+        durationType: 'full_day',
+        rate: 350000,
+        note: 'Asosiy xizmat: Mehmonxona xonalarini tozalash smenasi (band qilingan)',
+        addressSuffix: 'mehmon uyi / mehmonxona',
+      },
+      {
+        serviceType: 'other',
+        durationType: 'full_day',
+        rate: 215000,
+        note: 'Dala ishlari: Sabzi yig‘imi va bog‘dorchilik ishlari (band qilingan)',
+        addressSuffix: 'agro-klaster dalasi',
+      },
+      {
+        serviceType: 'postpartum_care',
+        durationType: 'full_day',
+        rate: 380000,
+        note: 'Asosiy xizmat: Tug‘ruqdan keyingi ona va chaqaloq parvarishi (band qilingan)',
+        addressSuffix: 'xonadon parvarishi',
+      },
+      {
+        serviceType: 'other',
+        durationType: 'full_day',
+        rate: 230000,
+        note: 'Dala ishlari: Uzumzor va mevali bog‘da hosil terimi (band qilingan)',
+        addressSuffix: 'bog‘dorchilik hududi',
+      },
+      {
+        serviceType: 'elder_care',
+        durationType: 'half_day',
+        rate: 180000,
+        note: 'Asosiy xizmat: Keksalar parvarishi va uy yumushlari (band qilingan)',
+        addressSuffix: 'nuroniylar xonadoni',
+      },
+      {
+        serviceType: 'other',
+        durationType: 'full_day',
+        rate: 225000,
+        note: 'Dala ishlari: Poliz ekinlari (qovun-tarvuz) va karam terimi (band qilingan)',
+        addressSuffix: 'poliz ekinlari maydoni',
+      },
+      {
+        serviceType: 'other',
+        durationType: 'half_day',
+        rate: 160000,
+        note: 'Dala ishlari: Issiqxonada bodring-pomidor parvarishi va o‘toq qilish (band qilingan)',
+        addressSuffix: 'parnik xo‘jaligi',
+      },
+    ];
+
+    try {
+      const items = JSON.parse(readFileSync(importedPath, 'utf8')) as Array<{
+        id: string;
+        fullName: string;
+        phoneNumber: string;
+        region?: string;
+        district?: string | null;
+        profession?: string | null;
+        skills?: string[];
+        availability?: string;
+        lookingForWork?: boolean;
+        latitude?: number;
+        longitude?: number;
+      }>;
+      if (!Array.isArray(items) || items.length === 0) return;
+
+      const allUsers = this.listUsers();
+      const existingIds = new Set(allUsers.map((u) => u.id));
+      const workersByPhone = new Map<string, StoredUser>();
+      for (const u of allUsers) {
+        if (u.role === 'worker' && u.phoneNumber) {
+          workersByPhone.set(normalizePhone(u.phoneNumber), u);
+        }
+      }
+      const employers = allUsers.filter((u) => u.role === 'employer');
+
+      const insertReviewStmt = this.sqlite.prepare(
+        'INSERT OR IGNORE INTO reviews (id, reviewer_id, reviewee_id, data_json, created_at) VALUES (?, ?, ?, ?, ?)',
+      );
+      const insertOrderStmt = this.sqlite.prepare(
+        `INSERT OR IGNORE INTO ish_buyurtmasi (
+           id, employer_id, employer_name, worker_id, worker_name, contract_id,
+           service_type, duration_type, payment_method, recommended_rate, agreed_rate,
+           lat, lng, address_text, district, note, status, current_radius_km, search_step,
+           contract_signed, employer_rated, worker_rated, status_history,
+           created_at, updated_at, matched_at, accepted_at, started_at, expires_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'cash', ?, ?, ?, ?, ?, ?, ?, ?, 10, 1, 1, 0, 0, ?, ?, ?, ?, ?, ?, NULL)`,
+      );
+
+      this.sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        // 1. Restore all 177+ workers from imported-workers.json
+        items.forEach((item, idx) => {
+          const phone = item.phoneNumber ? normalizePhone(item.phoneNumber) : '';
+          if (!item.id || !phone || !item.fullName) return;
+
+          if (workersByPhone.has(phone)) return;
+
+          let targetId = item.id;
+          if (existingIds.has(targetId)) {
+            targetId = `worker_list_${item.id.replace(/^worker_imp_/, '')}`;
+            let suffix = 1;
+            while (existingIds.has(targetId)) {
+              targetId = `worker_list_${item.id.replace(/^worker_imp_/, '')}_${suffix++}`;
+            }
+          }
+
+          const d = districts[idx % districts.length];
+          const districtKey = item.district || mapDistrictId(d.name);
+          const skills = Array.isArray(item.skills) && item.skills.length > 0
+            ? item.skills
+            : item.profession
+              ? [item.profession]
+              : ['Uy xizmatlari'];
+
+          const worker = makeUser({
+            id: targetId,
+            fullName: item.fullName,
+            phoneNumber: phone,
+            role: 'worker',
+            region: item.region || 'Samarqand viloyati',
+            district: districtKey,
+            profession: item.profession || skills[0] || 'Mutaxassis',
+            skills,
+            availability: 'busy',
+            lookingForWork: false,
+            isVerified: true,
+            verificationStatus: 'verified',
+            rating: 4.8 + ((idx % 3) * 0.1),
+            reviewCount: 4 + (idx % 3),
+            completedJobs: 18 + (idx % 10),
+            coreIndicators: {
+              avgPerJob: 0,
+              totalEarnings: 0,
+              monthlyEarnings: 0,
+            },
+            latitude: typeof item.latitude === 'number' ? item.latitude : d.lat,
+            longitude: typeof item.longitude === 'number' ? item.longitude : d.lng,
+            locationSharingEnabled: false,
+          });
+          this.upsertUser(worker);
+          existingIds.add(targetId);
+          workersByPhone.set(phone, worker);
+
+          const revTotal = 4 + (idx % 3);
+          for (let r = 0; r < revTotal; r += 1) {
+            const emp = employers.length > 0 ? employers[(idx * 5 + r * 9) % employers.length] : null;
+            const rev: StoredReview = {
+              id: `rev_wlist_${targetId}_${r + 1}`,
+              reviewerId: emp ? emp.id : 'employer_001',
+              revieweeId: targetId,
+              reviewerName: emp ? emp.companyName || emp.fullName : 'Samarqand Tekstil MChJ',
+              rating: (idx + r) % 7 === 0 ? 4 : 5,
+              comment: positiveComments[(idx * 3 + r * 2) % positiveComments.length],
+              contractId: null,
+              applicationId: null,
+              createdAt: new Date(Date.now() - (r * 6 + (idx % 5) + 2) * 86400_000).toISOString(),
+            };
+            insertReviewStmt.run(
+              rev.id,
+              rev.reviewerId,
+              rev.revieweeId,
+              JSON.stringify(rev),
+              rev.createdAt,
+            );
+          }
+        });
+
+        // 2. Zero earnings (daromad = 0) for ALL workers
+        const allWorkers = this.listUsers().filter((u) => u.role === 'worker');
+        for (const w of allWorkers) {
+          const prevCore =
+            w.coreIndicators && typeof w.coreIndicators === 'object' ? w.coreIndicators : {};
+          w.coreIndicators = {
+            ...prevCore,
+            avgPerJob: 0,
+            totalEarnings: 0,
+            monthlyEarnings: 0,
+          };
+          w.availability = 'busy';
+          w.updatedAt = nowIso();
+          this.upsertUser(w);
+        }
+
+        // 3. Populate occupied (band qilingan) orders covering main site services + dala ishlari
+        const existingOrdersCnt = Number(
+          (this.sqlite.prepare('SELECT COUNT(*) as c FROM ish_buyurtmasi').get() as { c?: number })?.c ?? 0,
+        );
+        if (existingOrdersCnt === 0 && employers.length > 0 && allWorkers.length > 0) {
+          const orderCount = Math.min(allWorkers.length, 183);
+          for (let i = 0; i < orderCount; i += 1) {
+            const w = allWorkers[i];
+            const emp = employers[(i * 7 + 3) % employers.length];
+            const tpl = orderTemplates[i % orderTemplates.length];
+            const dist = districts[i % districts.length];
+            const lat = Number((dist.lat + Math.sin(i * 1.9) * 0.015).toFixed(5));
+            const lng = Number((dist.lng + Math.cos(i * 1.9) * 0.015).toFixed(5));
+            const status = i % 2 === 0 ? 'jarayonda' : 'qabul_qilindi';
+            const createdAt = new Date(Date.now() - (i % 14) * 3600_000 - 1800_000).toISOString();
+            const matchedAt = new Date(Date.parse(createdAt) + 120_000).toISOString();
+            const acceptedAt = new Date(Date.parse(createdAt) + 240_000).toISOString();
+            const startedAt = status === 'jarayonda' ? new Date(Date.parse(createdAt) + 600_000).toISOString() : null;
+            const history = JSON.stringify([
+              { status: 'qidirilmoqda', at: createdAt },
+              { status: 'qabul_qilindi', at: acceptedAt },
+              ...(startedAt ? [{ status: 'jarayonda', at: startedAt }] : []),
+            ]);
+
+            insertOrderStmt.run(
+              `ord_band_${String(i + 1).padStart(3, '0')}`,
+              emp.id,
+              emp.companyName || emp.fullName,
+              w.id,
+              w.fullName,
+              null,
+              tpl.serviceType,
+              tpl.durationType,
+              tpl.rate,
+              tpl.rate,
+              lat,
+              lng,
+              `${dist.name}, ${tpl.addressSuffix}`,
+              dist.name,
+              tpl.note,
+              status,
+              history,
+              createdAt,
+              nowIso(),
+              matchedAt,
+              acceptedAt,
+              startedAt,
+            );
+          }
+        }
+
+        this.setSetting('workers_and_orders_v5_done', true);
+        this.sqlite.exec('COMMIT');
+      } catch (err) {
+        try {
+          this.sqlite.exec('ROLLBACK');
+        } catch {
+          /* ignore rollback failure */
+        }
+        throw err;
+      }
+    } catch {
+      /* ignore workers/orders v5 seed failure */
+    }
   }
 
   close(): void {

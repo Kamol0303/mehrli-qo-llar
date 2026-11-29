@@ -1,20 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Ban, Building2, CheckCircle, Loader2, Pencil, RefreshCw, Search, ShieldCheck, Star, Trash2 } from 'lucide-react';
+import { Ban, Building2, CheckCircle, Loader2, Pencil, RefreshCw, Search, ShieldCheck, Star, Trash2, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../../components/DashboardLayout';
 import AdminUserEditModal, { type EditableAdminUser } from '../../components/admin/AdminUserEditModal';
+import AdminUserCreateModal from '../../components/admin/AdminUserCreateModal';
 import { appConfirm } from '../../lib/appDialog';
 import { api } from '../../lib/api';
+import { formatSom } from '../../constants/yandexServices';
 
 type AdminEmployerRow = Awaited<ReturnType<typeof api.adminYandex.employers>>['employers'][number];
 
 export default function SuperAdminEmployersPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [employers, setEmployers] = useState<AdminEmployerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<EditableAdminUser | null>(null);
+  const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const load = async () => {
@@ -97,6 +100,14 @@ export default function SuperAdminEmployersPage() {
             </div>
             <button
               type="button"
+              onClick={() => setCreating(true)}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#1a7c78] px-4 text-xs font-extrabold text-white hover:bg-[#146460]"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              {t('super_admin.add_person')}
+            </button>
+            <button
+              type="button"
               onClick={() => void load()}
               className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-bold"
             >
@@ -130,6 +141,7 @@ export default function SuperAdminEmployersPage() {
                   <th className="px-4 py-3">{t('auth.full_name')}</th>
                   <th className="px-4 py-3">{t('super_admin.telegram_phone_col')}</th>
                   <th className="px-4 py-3">{t('super_admin.nav_orders')}</th>
+                  <th className="px-4 py-3">{t('drawer.earnings')}</th>
                   <th className="px-4 py-3">{t('profile.rating')}</th>
                   <th className="px-4 py-3 text-right">{t('super_admin.action_col')}</th>
                 </tr>
@@ -138,7 +150,12 @@ export default function SuperAdminEmployersPage() {
                 {filteredEmployers.map((emp) => (
                   <tr key={emp.uid} className="hover:bg-secondary/20">
                     <td className="px-4 py-3">
-                      <p className="font-extrabold text-foreground">{emp.companyName || emp.fullName}</p>
+                      <a
+                        href={`/profile/${emp.uid}`}
+                        className="font-extrabold text-foreground hover:text-[#1a7c78] hover:underline"
+                      >
+                        {emp.companyName || emp.fullName}
+                      </a>
                       {emp.companyName && <p className="text-[11px] text-muted-foreground">{emp.fullName}</p>}
                     </td>
                     <td className="px-4 py-3 tabular-nums">
@@ -149,10 +166,13 @@ export default function SuperAdminEmployersPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3 font-bold tabular-nums">{emp.ordersCount}</td>
+                    <td className="px-4 py-3 font-bold tabular-nums text-[#1a7c78]">
+                      {(emp.totalEarnings || 0) > 0 ? formatSom(emp.totalEarnings, i18n.language) : '—'}
+                    </td>
                     <td className="px-4 py-3 font-bold tabular-nums">
                       <span className="inline-flex items-center gap-1">
                         <Star className="h-3.5 w-3.5 fill-[#c6a15b] text-[#c6a15b]" />
-                        {Number(emp.rating || 0).toFixed(1)}
+                        {Number(emp.rating || 0).toFixed(1)} ({emp.reviewCount || 0})
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -216,6 +236,18 @@ export default function SuperAdminEmployersPage() {
           onSaved={() => {
             setEditing(null);
             setNotice({ type: 'success', text: t('super_admin.user_updated') });
+            void load();
+          }}
+        />
+      )}
+
+      {creating && (
+        <AdminUserCreateModal
+          defaultRole="employer"
+          onClose={() => setCreating(false)}
+          onCreated={(created) => {
+            setCreating(false);
+            setNotice({ type: 'success', text: t('super_admin.person_created', { name: created.fullName }) });
             void load();
           }}
         />

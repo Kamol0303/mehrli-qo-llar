@@ -6,10 +6,11 @@ import { Profile } from '../../types';
 import {
   Users, Search, UserX, CheckCircle, Mail, Phone,
   Clock, AlertTriangle, Eye, ShieldCheck, ShieldOff,
-  X, Trash2, MapPin, Calendar, Loader, Download, Pencil
+  X, Trash2, MapPin, Calendar, Loader, Download, Pencil, UserPlus
 } from 'lucide-react';
 import SafeSelect from '../../components/SafeSelect';
 import AdminUserEditModal, { type EditableAdminUser } from '../../components/admin/AdminUserEditModal';
+import AdminUserCreateModal from '../../components/admin/AdminUserCreateModal';
 import { format, type Locale } from 'date-fns';
 import { uz, ru, enUS } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'motion/react';
@@ -190,7 +191,7 @@ function UserModal({ user, onClose, onVerify, onBlock, onUnblock, onDelete, onEd
               {t('admin.users.write_message')}
             </Link>
             <Link
-              to={user.role === 'employer' ? `/my-profile` : `/worker/${user.uid}`}
+              to={user.role === 'employer' ? `/profile/${user.uid}` : `/worker/${user.uid}`}
               className="rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50"
               onClick={onClose}
             >
@@ -297,6 +298,7 @@ export default function UsersManagement() {
 
   const [selectedUser, setSelectedUser] = useState<Profile | null>(null);
   const [editingUser, setEditingUser] = useState<EditableAdminUser | null>(null);
+  const [creatingPerson, setCreatingPerson] = useState(false);
   const [confirm, setConfirm] = useState<{ message: string; action: () => Promise<void> } | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -459,14 +461,24 @@ export default function UsersManagement() {
             <p className="text-gray-600 text-sm mt-1">{t('admin.users.subtitle')}</p>
           </div>
           {canEditPersonalInfo && (
-            <button
-              onClick={handleExport}
-              disabled={exporting}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
-            >
-              {exporting ? <Loader size={16} className="animate-spin" /> : <Download size={16} />}
-              {t('admin.users.export_excel')}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCreatingPerson(true)}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#1a7c78] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#146460]"
+              >
+                <UserPlus size={16} />
+                {t('super_admin.add_person')}
+              </button>
+              <button
+                onClick={handleExport}
+                disabled={exporting}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+              >
+                {exporting ? <Loader size={16} className="animate-spin" /> : <Download size={16} />}
+                {t('admin.users.export_excel')}
+              </button>
+            </div>
           )}
         </div>
 
@@ -684,6 +696,18 @@ export default function UsersManagement() {
                 : prev,
             );
             showToast(t('super_admin.user_updated'), 'success');
+            void fetchUsers(true);
+          }}
+        />
+      )}
+
+      {creatingPerson && (
+        <AdminUserCreateModal
+          defaultRole="worker"
+          onClose={() => setCreatingPerson(false)}
+          onCreated={(created) => {
+            setCreatingPerson(false);
+            showToast(t('super_admin.person_created', { name: created.fullName }), 'success');
             void fetchUsers(true);
           }}
         />

@@ -1875,7 +1875,13 @@
     "radius_step": "Шаг расширения (км)",
     "max_radius": "Максимальный радиус (км)",
     "offer_timeout_sec": "Срок предложения (сек, 0 = без ограничения)",
-    "live_location_ttl": "TTL геопозиции (сек)"
+    "live_location_ttl": "TTL геопозиции (сек)",
+    "add_person": "Добавить человека",
+    "add_person_modal_title": "Добавить пользователя",
+    "add_person_subtitle": "Добавьте нового работника или заказчика по имени и номеру телефона",
+    "person_created": "{{name}} успешно добавлен(а)",
+    "field_password_optional": "Пароль (необязательно, мин. 8 символов)",
+    "occupied_badge": "Занята"
   },
   "core_indicators": {
     "title": "Основные индикаторы",

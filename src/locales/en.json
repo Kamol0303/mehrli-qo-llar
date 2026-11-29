@@ -1875,7 +1875,13 @@
     "radius_step": "Radius expansion step (km)",
     "max_radius": "Max radius (km)",
     "offer_timeout_sec": "Offer timeout (sec, 0 = until accepted)",
-    "live_location_ttl": "Live location TTL (sec)"
+    "live_location_ttl": "Live location TTL (sec)",
+    "add_person": "Add person",
+    "add_person_modal_title": "Add New Person",
+    "add_person_subtitle": "Add a worker or employer by full name and phone number",
+    "person_created": "{{name}} added successfully",
+    "field_password_optional": "Password (optional, min 8 chars)",
+    "occupied_badge": "Assigned / Busy"
   },
   "core_indicators": {
     "title": "Core Indicators",

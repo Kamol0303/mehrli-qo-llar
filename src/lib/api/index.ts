@@ -181,6 +181,9 @@ function mapUser(u: Record<string, unknown> | null | undefined): Profile | null 
     rating: Number(u.rating ?? 0),
     reviewCount: Number(u.reviewCount ?? 0),
     completedJobs: Number(u.completedJobs ?? 0),
+    totalEarnings: Number(u.totalEarnings ?? 0),
+    monthlyEarnings: Number(u.monthlyEarnings ?? u.totalEarnings ?? 0),
+    avgPerJob: Number(u.avgPerJob ?? 0),
     education: asJsonArray(u.education),
     experience: asJsonArray(u.experience),
     certificates: asJsonArray(u.certificates),
@@ -1366,6 +1369,9 @@ export const api = {
           rating: number;
           reviewCount: number;
           completedJobs: number;
+          totalEarnings?: number;
+          monthlyEarnings?: number;
+          avgPerJob?: number;
           isOnline: boolean;
           acceptanceRate: number;
           totalOffers: number;
@@ -1396,9 +1402,32 @@ export const api = {
           rating: number;
           reviewCount: number;
           ordersCount: number;
+          completedJobs?: number;
+          totalEarnings?: number;
+          monthlyEarnings?: number;
+          avgPerJob?: number;
           createdAt: string;
         }>;
       }>('/admin/employers');
+    },
+    createPerson(body: {
+      fullName: string;
+      phoneNumber: string;
+      role: 'worker' | 'employer';
+      email?: string | null;
+      password?: string;
+      region?: string;
+      district?: string | null;
+      profession?: string | null;
+      skills?: string[] | string;
+      companyName?: string | null;
+      bio?: string | null;
+      isVerified?: boolean;
+    }) {
+      return apiRequest<{ success: true; user: Record<string, unknown> }>('/admin/people', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
     },
     updateUser(
       id: string,

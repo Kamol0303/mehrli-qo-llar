@@ -25,6 +25,8 @@ npm-debug.log*
 # Import data & local SQLite DB (can contain user data)
 data/import/
 data/firestore-export/
+server/seed/
+public/assets/aistudio/*.txt
 data/*.db
 data/*.db-wal
 data/*.db-shm

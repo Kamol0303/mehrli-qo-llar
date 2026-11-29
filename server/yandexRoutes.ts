@@ -1,7 +1,8 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
+import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import type { AppDatabase, UserRole } from './db';
-import { nowIso, normalizeEmail, normalizePhone, splitName } from './db';
+import { makeUser, nowIso, normalizeEmail, normalizePhone, splitName } from './db';
 import {
   YANDEX_DURATION_TYPES,
   YANDEX_SERVICE_TYPES,
@@ -614,10 +615,17 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
       )
       .all(auth.userId) as Array<Record<string, unknown>>;
 
-    const totalEarned = rows.reduce((sum, r) => sum + Number(r.agreed_rate || r.recommended_rate || 0), 0);
+    const user = db.getUserById(auth.userId);
+    const coreObj =
+      user?.coreIndicators && typeof user.coreIndicators === 'object'
+        ? (user.coreIndicators as Record<string, unknown>)
+        : null;
+    const orderEarned = rows.reduce((sum, r) => sum + Number(r.agreed_rate || r.recommended_rate || 0), 0);
+    const historicalEarned = Number(coreObj?.totalEarnings || 0);
+    const totalEarned = orderEarned + (rows.length === 0 ? historicalEarned : 0);
     res.json({
       totalEarned,
-      completedCount: rows.length,
+      completedCount: rows.length > 0 ? rows.length : Number(user?.completedJobs || 0),
       items: rows.map((r) => ({
         id: String(r.id),
         serviceType: String(r.service_type),
@@ -1544,7 +1552,7 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
       }
     }
 
-    const rows = (sqlite.prepare('SELECT * FROM ish_buyurtmasi ORDER BY created_at DESC LIMIT 300').all() as Array<Record<string, unknown>>)
+    const rows = (sqlite.prepare('SELECT * FROM ish_buyurtmasi ORDER BY created_at DESC LIMIT 500').all() as Array<Record<string, unknown>>)
       .filter((r) => {
         if (statusFilter && String(r.status) !== statusFilter) return false;
         if (serviceFilter && String(r.service_type) !== serviceFilter) return false;
@@ -1746,6 +1754,13 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
           rating: u.rating,
           reviewCount: u.reviewCount,
           completedJobs: u.completedJobs,
+          totalEarnings: Number((u.coreIndicators as Record<string, unknown> | null)?.totalEarnings || 0),
+          monthlyEarnings: Number(
+            (u.coreIndicators as Record<string, unknown> | null)?.monthlyEarnings ||
+              (u.coreIndicators as Record<string, unknown> | null)?.totalEarnings ||
+              0,
+          ),
+          avgPerJob: Number((u.coreIndicators as Record<string, unknown> | null)?.avgPerJob || 0),
           isOnline: Boolean(st?.is_online),
           acceptanceRate: Number(st?.acceptance_rate ?? 1),
           totalOffers: Number(st?.total_offers ?? 0),
@@ -1770,27 +1785,162 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
     const employers = db
       .listUsers()
       .filter((u) => u.role === 'employer')
-      .map((u) => ({
-        uid: u.id,
-        fullName: u.fullName,
-        companyName: u.companyName,
-        email: u.email,
-        phoneNumber: u.phoneNumber,
-        region: u.region,
-        district: u.district,
-        bio: u.bio,
-        telegram: u.telegram,
-        telegramVerified: Boolean(u.telegramId),
-        isVerified: u.isVerified,
-        verificationStatus: u.verificationStatus,
-        isBlocked: u.isBlocked,
-        blockReason: u.blockReason,
-        rating: u.rating,
-        reviewCount: u.reviewCount,
-        ordersCount: orderCounts.get(u.id) || 0,
-        createdAt: u.createdAt,
-      }));
+      .map((u) => {
+        const coreObj =
+          u.coreIndicators && typeof u.coreIndicators === 'object'
+            ? (u.coreIndicators as Record<string, unknown>)
+            : null;
+        return {
+          uid: u.id,
+          fullName: u.fullName,
+          companyName: u.companyName,
+          email: u.email,
+          phoneNumber: u.phoneNumber,
+          region: u.region,
+          district: u.district,
+          bio: u.bio,
+          telegram: u.telegram,
+          telegramVerified: Boolean(u.telegramId),
+          isVerified: u.isVerified,
+          verificationStatus: u.verificationStatus,
+          isBlocked: u.isBlocked,
+          blockReason: u.blockReason,
+          rating: u.rating,
+          reviewCount: u.reviewCount,
+          ordersCount: Math.max(orderCounts.get(u.id) || 0, u.completedJobs || 0),
+          completedJobs: u.completedJobs,
+          totalEarnings: Number(coreObj?.totalEarnings || 0),
+          monthlyEarnings: Number(coreObj?.monthlyEarnings || coreObj?.totalEarnings || 0),
+          avgPerJob: Number(coreObj?.avgPerJob || 0),
+          createdAt: u.createdAt,
+        };
+      });
     res.json({ employers });
+  });
+
+  // Create Worker or Employer from Super Admin panel (e.g. fullName + phoneNumber)
+  router.post('/admin/people', async (req, res) => {
+    const auth = requireSuperAdmin(req, res);
+    if (!auth) return;
+
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const role: UserRole = body.role === 'employer' ? 'employer' : 'worker';
+      const cleanName = String(body.fullName || '').trim().slice(0, 120);
+      if (cleanName.length < 2) {
+        return res.status(400).json({ message: 'Ism va familiya kamida 2 ta belgidan iborat bo‘lishi kerak' });
+      }
+
+      const rawPhone = String(body.phoneNumber || body.phone || '').trim();
+      const normalizedPhone = normalizePhone(rawPhone);
+      if (!normalizedPhone || !UZ_PHONE_REGEX.test(normalizedPhone)) {
+        return res.status(400).json({ message: 'Telefon raqami +998XXXXXXXXX formatida bo‘lishi kerak' });
+      }
+      if (db.getUserByPhoneAndRole(normalizedPhone, role)) {
+        return res.status(409).json({ message: 'Bu telefon raqamli foydalanuvchi ushbu rolda allaqachon mavjud' });
+      }
+
+      let normalizedEmail: string | null = null;
+      const rawEmail = String(body.email || '').trim();
+      if (rawEmail) {
+        normalizedEmail = normalizeEmail(rawEmail);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+          return res.status(400).json({ message: 'Email manzili noto‘g‘ri' });
+        }
+        if (db.getUserByEmail(normalizedEmail)) {
+          return res.status(409).json({ message: 'Bu email manzili boshqa foydalanuvchiga biriktirilgan' });
+        }
+      }
+
+      const rawPassword = String(body.password || '');
+      let passwordHash: string | null = null;
+      if (rawPassword) {
+        if (rawPassword.length < 8) {
+          return res.status(400).json({ message: 'Parol kamida 8 ta belgidan iborat bo‘lishi kerak' });
+        }
+        passwordHash = await bcrypt.hash(rawPassword, 10);
+      }
+
+      const skills = Array.isArray(body.skills)
+        ? body.skills.map((s) => String(s).trim()).filter(Boolean).slice(0, 20)
+        : typeof body.skills === 'string'
+          ? body.skills.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 20)
+          : [];
+
+      const profession = body.profession ? String(body.profession).trim().slice(0, 120) : null;
+      const district = body.district ? String(body.district).trim().slice(0, 80) : 'samarkand_city';
+      const region = body.region ? String(body.region).trim().slice(0, 80) : 'Samarqand viloyati';
+      const companyName =
+        role === 'employer' && body.companyName
+          ? String(body.companyName).trim().slice(0, 120)
+          : null;
+      const bio = body.bio ? String(body.bio).trim().slice(0, 1000) : null;
+      const isVerified = body.isVerified === undefined ? true : Boolean(body.isVerified);
+      const idPrefix = role === 'employer' ? 'employer_adm' : 'worker_adm';
+      const id = `${idPrefix}_${randomUUID().slice(0, 8)}`;
+
+      const user = makeUser({
+        id,
+        fullName: cleanName,
+        phoneNumber: normalizedPhone,
+        email: normalizedEmail,
+        passwordHash,
+        role,
+        region,
+        district,
+        profession: role === 'worker' ? profession || skills[0] || null : null,
+        skills: role === 'worker' ? (skills.length > 0 ? skills : profession ? [profession] : []) : [],
+        companyName,
+        bio,
+        isVerified,
+        verificationStatus: isVerified ? 'verified' : 'none',
+        availability: role === 'worker' ? 'available' : 'offline',
+        lookingForWork: role === 'worker',
+        locationSharingEnabled: false,
+        coreIndicators:
+          role === 'worker'
+            ? { avgPerJob: 0, totalEarnings: 0, monthlyEarnings: 0 }
+            : null,
+      });
+
+      db.upsertUser(user);
+
+      logAdmin(auth.userId, 'CREATE_USER', {
+        targetType: user.role,
+        targetId: user.id,
+        details: {
+          fullName: user.fullName,
+          role: user.role,
+          district: user.district,
+          isVerified: user.isVerified,
+        },
+      });
+
+      res.status(201).json({
+        success: true,
+        user: {
+          uid: user.id,
+          fullName: user.fullName,
+          email: user.email,
+          phoneNumber: user.phoneNumber,
+          role: user.role,
+          region: user.region,
+          district: user.district,
+          profession: user.profession,
+          skills: user.skills,
+          companyName: user.companyName,
+          bio: user.bio,
+          isVerified: user.isVerified,
+          verificationStatus: user.verificationStatus,
+          isBlocked: user.isBlocked,
+          createdAt: user.createdAt,
+        },
+      });
+    } catch (err) {
+      res.status(500).json({
+        message: err instanceof Error ? err.message : 'Foydalanuvchi yaratishda xatolik',
+      });
+    }
   });
 
   // Full User Edit for Control Panel
@@ -1824,7 +1974,7 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
         if (!UZ_PHONE_REGEX.test(normalized)) {
           return res.status(400).json({ message: 'Telefon raqami +998XXXXXXXXX formatida bo‘lishi kerak' });
         }
-        const owner = db.getUserByPhone(normalized);
+        const owner = db.getUserByPhoneAndRole(normalized, user.role);
         if (owner && owner.id !== user.id) {
           return res.status(409).json({ message: 'Bu telefon raqami boshqa foydalanuvchiga biriktirilgan' });
         }
@@ -2263,8 +2413,13 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
     }
 
     const workers = db.listUsers().filter((u) => u.role === 'worker');
-    const avgWorkerRating = workers.length
-      ? Math.round((workers.reduce((s, w) => s + Number(w.rating || 0), 0) / workers.length) * 10) / 10
+    const historicalWorkerEarnings = workers.reduce(
+      (sum, w) => sum + Number((w.coreIndicators as Record<string, unknown> | null)?.totalEarnings || 0),
+      0,
+    );
+    const ratedWorkers = workers.filter((w) => Number(w.rating || 0) > 0);
+    const avgWorkerRating = ratedWorkers.length
+      ? Math.round((ratedWorkers.reduce((s, w) => s + Number(w.rating || 0), 0) / ratedWorkers.length) * 10) / 10
       : 0;
 
     res.json({
@@ -2273,7 +2428,7 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
       matchRatePercent: totalOrders > 0 ? Math.round((matchedCount / totalOrders) * 1000) / 10 : 0,
       completedCount: completed.length,
       cancelledCount: cancelled.length,
-      totalWorkerEarnings,
+      totalWorkerEarnings: totalWorkerEarnings + historicalWorkerEarnings,
       avgWorkerRating,
       cancelReasons: Object.entries(cancelReasons).map(([reason, count]) => ({ reason, count })),
       byService: Object.entries(byService).map(([serviceType, count]) => ({ serviceType, count })),

@@ -14,6 +14,7 @@ import {
   Trash2,
   TrendingDown,
   UserCheck,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -21,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../../components/DashboardLayout';
 import SuperAdminLiveMap from '../../components/map/SuperAdminLiveMap';
 import AdminUserEditModal, { type EditableAdminUser } from '../../components/admin/AdminUserEditModal';
+import AdminUserCreateModal from '../../components/admin/AdminUserCreateModal';
 import { api } from '../../lib/api';
 import { useRealtimeEvents } from '../../hooks/useRealtimeEvents';
 import { appConfirm } from '../../lib/appDialog';
@@ -56,6 +58,7 @@ export default function SuperAdminDashboard() {
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState<'all' | 'worker' | 'employer'>('all');
   const [editingUser, setEditingUser] = useState<EditableAdminUser | null>(null);
+  const [creatingPerson, setCreatingPerson] = useState(false);
   const [userBusyId, setUserBusyId] = useState<string | null>(null);
 
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -288,15 +291,25 @@ export default function SuperAdminDashboard() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void loadData()}
-            disabled={loading}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-background px-4 text-xs font-bold text-foreground hover:bg-secondary"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            {t('onboarding.refresh_kyc')}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCreatingPerson(true)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1a7c78] px-4 text-xs font-extrabold text-white hover:bg-[#146460]"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              {t('super_admin.add_person')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              disabled={loading}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-background px-4 text-xs font-bold text-foreground hover:bg-secondary"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              {t('onboarding.refresh_kyc')}
+            </button>
+          </div>
         </div>
 
         {feedback && (
@@ -376,6 +389,7 @@ export default function SuperAdminDashboard() {
                           {t(`yandex.status_${o.status}`, { defaultValue: o.status })}
                         </span>
                       </div>
+                      {o.note && <p className="text-xs font-medium text-foreground">{o.note}</p>}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         <span>
                           {t('contract.employer')}: <strong className="text-foreground">{o.employerName || '—'}</strong>
@@ -452,6 +466,14 @@ export default function SuperAdminDashboard() {
               <p className="text-xs text-muted-foreground">{t('super_admin.users_panel_subtitle')}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCreatingPerson(true)}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1a7c78] px-3.5 text-xs font-extrabold text-white hover:bg-[#146460]"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                {t('super_admin.add_person')}
+              </button>
               <select
                 aria-label={t('super_admin.role_label')}
                 value={userRoleFilter}
@@ -565,6 +587,18 @@ export default function SuperAdminDashboard() {
           onSaved={() => {
             setEditingUser(null);
             showFeedback('success', t('super_admin.user_updated'));
+            void loadData();
+          }}
+        />
+      )}
+
+      {creatingPerson && (
+        <AdminUserCreateModal
+          defaultRole="worker"
+          onClose={() => setCreatingPerson(false)}
+          onCreated={(created) => {
+            setCreatingPerson(false);
+            showFeedback('success', t('super_admin.person_created', { name: created.fullName }));
             void loadData();
           }}
         />

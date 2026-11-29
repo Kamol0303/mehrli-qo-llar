@@ -277,12 +277,16 @@ function sanitizeUser(
     ...rest
   } = u;
   const piObj = personalInfo && typeof personalInfo === 'object' ? (personalInfo as Record<string, unknown>) : null;
+  const coreObj = coreIndicators && typeof coreIndicators === 'object' ? (coreIndicators as Record<string, unknown>) : null;
   const out: Record<string, unknown> = {
     ...rest,
     hasPin: Boolean(_pin),
     hasTelegram: Boolean(u.telegramId),
     onboardingCompleted: Boolean(piObj?.onboardingCompleted),
     permissionsAcknowledged: Boolean(piObj?.permissionsAcknowledged),
+    totalEarnings: Number(coreObj?.totalEarnings || 0),
+    monthlyEarnings: Number(coreObj?.monthlyEarnings || coreObj?.totalEarnings || 0),
+    avgPerJob: Number(coreObj?.avgPerJob || 0),
   };
   if (opts?.includePersonal) out.personalInfo = personalInfo;
   if (opts?.includeCore) out.coreIndicators = coreIndicators;

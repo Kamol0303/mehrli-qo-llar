@@ -1875,7 +1875,13 @@
     "radius_step": "Kengaytirish qadami (km)",
     "max_radius": "Maksimal radius (km)",
     "offer_timeout_sec": "Taklif muddati (soniya, 0 = cheklanmagan)",
-    "live_location_ttl": "Jonli joylashuv TTL (soniya)"
+    "live_location_ttl": "Jonli joylashuv TTL (soniya)",
+    "add_person": "Odam qo‘shish",
+    "add_person_modal_title": "Yangi odam qo‘shish",
+    "add_person_subtitle": "Ism-familiya va telefon raqam orqali yangi ishchi yoki buyurtmachi qo‘shing",
+    "person_created": "{{name}} muvaffaqiyatli qo‘shildi",
+    "field_password_optional": "Parol (ixtiyoriy, kamida 8 ta belgi)",
+    "occupied_badge": "Band qilingan"
   },
   "core_indicators": {
     "title": "Asosiy indikatorlar",

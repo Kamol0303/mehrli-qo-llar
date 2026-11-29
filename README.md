@@ -1,110 +1,91 @@
-# Mehrli Qo‘llar
+# Mehrli Qo‘llar — Samarkand Region Women’s Employment & Safe Labor Platform
 
-Live demo: https://mehrli-qo-llar.ai.studio
+Live platform: https://mehrli-qo-llar.ai.studio
 
-**Mehrli Qo‘llar** is a safe, map-first digital labor marketplace connecting KYC-verified women with households and organizations across Uzbekistan. It replaces informal street hiring with instant fullscreen-map dispatch, privacy-protected pre-accept matching, direct order fulfillment, and live safety controls.
+**Mehrli Qo‘llar** is a safe, map-first digital labor and employment-coordination platform launched for **Samarkand Region (`Samarqand viloyati`)** in partnership with local government bodies, neighborhood (*mahalla*) institutions, vocational training centers, and B2B organizations. It connects KYC-verified women—especially job seekers from the *"Ayollar daftari"* registry—with verified households and local businesses across Samarkand City and all surrounding districts, replacing informal street hiring (*mardikor bozori*) with dignified, location-aware matching, transparent pay, and built-in safety controls.
 
 ---
 
 ## Problem & Solution
 
-- **Problem:** Every dawn, women from low-income families wait on the street hoping for a single day of work—with no guaranteed job, no fair pay, and no safety. Existing Telegram groups and classifieds have no identity verification or accountability, while agencies are slow and expensive.
-- **Solution:** Mehrli Qo‘llar turns hiring into a 3–4 tap **Yandex Go–style map experience** across six home- and hospitality-service specialties: simple `+998` phone number & password sign-in with persistent device sessions, admin-reviewed KYC verification before workers can go online, spatial geo-matching close to home (plus optional Super Admin manual dispatch), non-expiring job offers until accepted, and one-tap SOS safety alerts.
+- **The Challenge in Samarkand Region:** Across urban and rural districts of Samarkand, thousands of capable women seeking flexible or formal work face informal street-corner hiring with no identity verification, unpredictable pay, and zero personal safety guarantees—while households, hotels, clinics, and local enterprises struggle to find trusted, certified specialists nearby.
+- **Our Solution:** Mehrli Qo‘llar unifies **grassroots mahalla outreach, vocational certification, and instant 3–4 tap map-first job matching** across six core service categories (*Childcare, House Cleaning, Hotel & Hospitality Cleaning, Postpartum Care, Elder Care, and Home Support*):
+  - Simple `+998` phone number & password sign-in with persistent multi-device sessions.
+  - Identity verification (KYC) and vocational certificate recognition reviewed through the regional Super Admin Center before workers go online.
+  - Geo-bucketed local matching (`5 → 10 → 15+ km`) across Samarkand City and all 14 districts so women work close to their families and *mahallas*.
+  - Non-expiring job offers until accepted, direct live dispatch, mutual 5-star reviews, and one-tap **SOS** safety alerts linked to trusted contacts and the regional Command Center.
 
 ---
 
-## How It Works
+## Samarkand Region Institutional & Partnership Framework
 
-1. **Onboard in seconds (`uz` / `ru` / `en`):** Choose your language, register or sign in with your `+998` phone number and password (your device remembers the session automatically, and you can log into any other device with the same phone number and password), pick your role (`worker`, `employer`, or `organization`), and grant GPS/notification permissions.
-2. **Verify identity (KYC):** Workers upload their ID document photo and a live selfie (`src/pages/VerificationPage.tsx`). Unverified workers are blocked from going online (`403 KYC_REQUIRED`) until approved in the Super Admin Verification Center.
-3. **3–4 tap map dispatch, self-service matching & manual routing:** Households/organizations tap or pick a district on the fullscreen OpenStreetMap, select from 6 services and 3 duration tariffs, and place an order. The server automatically expands the search radius (`5 → 10 → 15 km`) and sends **non-expiring**, penalty-free offers (`offerTimeoutSec = 0` by default) to top-ranked verified online workers—offers stay open until accepted, rejected, or cancelled. Orders without an immediate online match stay open (`qidirilmoqda`), and Super Admins can also manually route an offer or directly assign any open order to a specific worker.
-4. **Live tracking & mutual rating:** Upon atomic acceptance, both parties see exact coordinates, live en-route location, and call/chat, moving directly from acceptance to work completion (`qabul_qilindi` → `yolda` → `yetib_keldi` → `jarayonda` → `yakunlandi`) without a digital contract signing step. Completing the job wipes temporary live GPS coordinates and opens mutual 5-star ratings.
+Mehrli Qo‘llar is designed to operate in direct synergy with Uzbekistan’s state and neighborhood employment ecosystem across **Samarkand Region**:
 
----
+### 1. Local Executive Governance & Mahalla Institutions
+- **Deputy Hokim — Head of the Samarkand Regional, District, and City Departments for Family and Women:** Coordinates regional deployment across Samarkand City and all districts, integrating women registered in the **"Ayollar daftari" (Women’s Registry)** into verified job-placement pipelines, social protection programs, and monitored employment reporting.
+- **Mahalla Women’s Activists (*Mahalladagi xotin-qizlar faollari*):** Act as the grassroots onboarding bridge in every *mahalla*, identifying unemployed women, assessing family and scheduling needs, assisting with digital onboarding, and referring candidates either to immediate verified household/B2B orders or to vocational centers.
+- **Mahalla Assistant Hokims (*Mahalladagi hokim yordamchilari*):** Align neighborhood unemployment registries with platform activity and support experienced platform workers in transitioning toward self-employment and micro-entrepreneurship through preferential loans, subsidies, and essential equipment grants.
 
-## Key Features
+### 2. Employment & Vocational Training Authorities
+- **Samarkand Poverty Reduction and Employment Divisions (*Aholi bandligiga ko‘maklashish markazlari*):** Connect district and city labor divisions with real-time regional demand, supporting vacancy placement, official employment status tracking, and structured public/community work initiatives.
+- **“Ishga Marhamat” Monocenters (Samarkand):** Provide free vocational training in high-demand professions—tailoring, culinary arts, childcare, caregiving, hospitality housekeeping, hairdressing, and computer literacy—whose official qualification certificates directly boost worker verification and matching priority on Mehrli Qo‘llar.
 
-- **Map-First Home & Bottom Sheet (`src/pages/YandexHomePage.tsx`):** Fullscreen OpenStreetMap + Leaflet canvas (`react-leaflet`) with adaptive floating/bottom sheet on mobile and desktop, district selector fallback when GPS is unavailable, and pinned primary CTA.
-- **6 Core Service Specialties (`src/constants/yandexServices.ts`):** Childcare (`childcare`), House Cleaning (`house_cleaning`), Hotel Cleaning (`hotel_cleaning`), Postpartum Care (`postpartum_care`), Elder Care (`elder_care`), and Other Home Services (`other`).
-- **Pre-Accept Privacy & Spatial Indexing (`server/privacyAndCoords.ts`, `server/matching.ts`):** Workers shown on pre-accept employer maps have coordinates shifted ~250m with zero PII (`fullName`/`phoneNumber` stripped). Spatial coordinate quantization handles 5,200+ online workers in milliseconds, and `live_order_locations` are deleted immediately upon order completion.
-- **Live Matching, Non-Expiring Offers & Atomic Concurrency (`server/orderStateMachine.ts`, `server/realtime.ts`):** Real-time Server-Sent Events (`/api/realtime/stream`), atomic single-winner offer acceptance (`200` vs `409`), penalty-free offer rejection, non-expiring offers by default (configurable in Super Admin Matching Settings), and direct lifecycle transitions (`qidirilmoqda` → `taklif_yuborildi` → `qabul_qilindi` → `yolda` → `yetib_keldi` → `jarayonda` → `yakunlandi`) with no mandatory digital contract gate.
-- **Safety, SOS & Trusted Contacts (`src/pages/drawer/`):** One-tap `SOS` button during active orders notifies the Super Admin Command Center and registered trusted contacts (`/trusted-contacts`), alongside order history (`/orders-history`), cash/card-soon payment info (`/payment-methods`), worker earnings (`/worker/earnings`), and B2B subscription management (`/organization/subscription`).
-- **Phone + Password Auth & Photo-Only KYC:** Unified `+998` phone number + bcrypt-hashed password authentication (`src/pages/Login.tsx`, `src/pages/OnboardingFlow.tsx`) with persistent device sessions across reloads and multi-device login, plus private ID + live selfie uploads (`10 MB` cap, magic-byte validated).
-- **Trilingual Localization (`i18next`):** Full Uzbek (`uz`, default), Russian (`ru`), and English (`en`) translations across mobile, web, and native Android/iOS permission strings.
-- **Web-Only 13-Section Super Admin Sidebar Dashboard:** Blocked on native Capacitor (`Capacitor.isNativePlatform()`), accessible in browser via `/super-admin-login` for live OpenStreetMap operations, **manual order dispatch** (send non-expiring offers or directly assign waiting orders to specific workers from the Dashboard and Orders drawer), **full user editing & permanent deletion** (edit profiles, worker service specializations, KYC/block status, and passwords, or permanently remove accounts from the site), KYC approvals, SOS dispatch, tariff matrix & matching weights, disputes, B2B organizations, analytics (`recharts`), and audited coordinate logs (`admin_audit_jurnali`).
-- **Android & iOS Capacitor 8 Wrapper:** Native project configuration (`uz.mexrliqollar.app`) with background-location consent for active orders, localized permission prompts, haptics, and status bar integration.
-- **In-App AI Assistant:** Built-in role-aware local helper (`src/components/ChatAssistant.tsx`, `src/services/aiAssistantService.ts`) operating without exposing external API keys.
+### 3. Specialized Committees & Women’s Support Centers
+- **Committee for Family and Women of the Republic of Uzbekistan & Samarkand Regional Branch:** Guides strategic alignment with national women’s employment programs, regional social grants, and measurable female labor-force participation targets.
+- **Samarkand Regional Women’s Entrepreneurship Centers:** Equip platform specialists with entrepreneurship literacy, business-plan preparation, and service-management skills so top-rated workers can establish independent service teams or registered micro-enterprises.
+- **Mahalla Centers for Women’s Employment and Health Strengthening:** Serve as local community hubs across Samarkand neighborhoods for hands-on training in tailoring, confectionery, and handicrafts, linking newly trained women directly to local employers and recurring household contracts.
 
----
-
-## Business Model
-
-- **Workers & Households:** Free to join and use (`cash` settlement; digital card placeholder marked `coming soon`).
-- **Organizations (B2B):** Hotels, restaurants, clinics, and offices pay an annual subscription (**15–20M UZS/year**, managed via `/organization/subscription` and `/super-admin/organizations`).
-- **Market & Year 1 Projections *(projections — not measured historical revenue)*:**
-  - Initial market (Samarkand region): ~80,000 unemployed people (~60,000 women); Year 1 adoption projection of 5–10% = **3,000–6,000 women**.
-  - Year 1 B2B projection: **~270 organizations**, **~4.7B UZS** projected annual run rate, and **~$50,000** projected Year 1 profit.
+### End-to-End Samarkand Partnership Workflow
+1. **Mahalla Identification & Referral:** *Mahalla* Women’s Activists and Assistant Hokims identify women in need of work (including *Ayollar daftari* participants) and guide them to *“Ishga Marhamat”* or *Mahalla Employment Centers* if upskilling is needed.
+2. **Certification & KYC Verification:** Graduates and experienced specialists upload their ID and live selfie in the app; certificates and identity checks are verified in the regional Super Admin Verification Center.
+3. **Hyper-Local Map Matching (Samarkand Districts):** Households and B2B organizations (hotels, restaurants, clinics, offices) select a service and duration on the OpenStreetMap interface. Pre-accept coordinates are privacy-obfuscated (~250m) until an offer is accepted.
+4. **Transparent Earnings, Reviews & Safety:** Workers receive fair, tariff-guided pay, build verifiable work history and mutual ratings, and remain protected throughout every active assignment via live status tracking and one-tap **SOS** alerts.
 
 ---
 
-## Tech Stack & Programming Languages
+## Key Platform Features
+
+- **Map-First Home & District Selector (`src/pages/`):** Fullscreen OpenStreetMap + Leaflet interface (`react-leaflet`) with adaptive mobile/desktop bottom sheet, Samarkand district quick-selection fallback when GPS is unavailable, and 3-tap order placement.
+- **Six Core Home & Hospitality Specialties:** Childcare (`childcare`), House Cleaning (`house_cleaning`), Hotel Cleaning (`hotel_cleaning`), Postpartum Care (`postpartum_care`), Elder Care (`elder_care`), and Other Home Services (`other`).
+- **Pre-Accept Privacy & Spatial Geo-Indexing (`server/privacyAndCoords.ts`, `server/matching.ts`):** Shifts pre-accept worker coordinates ~250m with zero PII exposed; handles 5,000+ online worker spatial lookups in milliseconds; purges ephemeral live order coordinates immediately upon completion.
+- **Non-Expiring Offers & Real-Time SSE Dispatch (`server/orderStateMachine.ts`, `server/realtime.ts`):** Server-Sent Events (`/api/realtime/stream`), atomic single-winner offer acceptance (`200` vs `409`), penalty-free rejection, non-expiring offers by default, and clean lifecycle transitions (`qidirilmoqda` → `taklif_yuborildi` → `qabul_qilindi` → `yolda` → `yetib_keldi` → `jarayonda` → `yakunlandi`).
+- **Safety, SOS & Earnings Tracking (`src/pages/drawer/`):** One-tap `SOS` alerts notifying the regional Super Admin panel and registered trusted contacts (`/trusted-contacts`), order history (`/orders-history`), worker earnings (`/worker/earnings`), and B2B annual organization subscriptions (`/organization/subscription`).
+- **Web-Only 13-Section Super Admin Operations Portal (`/super-admin-login`):** Restricted to web browsers (blocked on native mobile builds) for live Samarkand map monitoring, manual order dispatch, worker/employer profile and verification management, tariff matrix & matching weight tuning, dispute resolution, B2B subscriptions, analytics, and audited coordinate-access logs.
+- **Trilingual Localization (`uz` / `ru` / `en`):** Complete Uzbek (default), Russian, and English support across web and Capacitor Android/iOS apps.
+
+---
+
+## Business & Regional Impact Model (Samarkand Pilot)
+
+- **Workers & Households:** Free to join and use (direct transparent tariff guidance; cash settlement with digital card integration marked upcoming).
+- **B2B Organizations (Samarkand Hospitality & Enterprise Sector):** Hotels, guest houses, clinics, restaurants, and offices operate via annual B2B subscriptions (**15–20M UZS/year**, managed via `/organization/subscription` and `/super-admin/organizations`).
+- **Samarkand Regional Target Projections *(projections — not historical financial results)*:**
+  - Addressable initial pool in Samarkand Region: ~80,000 unemployed residents (~60,000 women); Year 1 formal/flexible onboarding goal of 5–10% = **3,000–6,000 women**.
+  - Year 1 B2B target: **~270 Samarkand partner organizations**, **~4.7B UZS** projected annual subscription run rate, and **~$50,000** projected Year 1 net profit.
+
+---
+
+## Tech Stack
 
 | Layer | Technologies Used |
 | --- | --- |
-| **Languages** | TypeScript (`122 .tsx`, `75 .ts` + `server.ts`), CSS (`1 .css`), Java (`3 .java` Android Capacitor shell) |
-| **Frontend** | React 19, Vite 6, React Router 7, Tailwind CSS v4, `leaflet` / `react-leaflet`, `i18next` / `react-i18next`, Lucide React, Motion, Recharts, jsPDF (`jspdf`, `jspdf-autotable`), `date-fns` |
-| **Backend (Primary Runtime)** | Node.js 22, Express 4 (`server.ts`, `server/yandexRoutes.ts`), built-in `node:sqlite` (`DatabaseSync` in `server/db.ts` + `server/migrations.ts`), SSE (`server/realtime.ts`), `node:crypto`, `bcryptjs` |
-| **Mobile** | Capacitor 8 (`@capacitor/android`, `@capacitor/ios`, geolocation, haptics, network, preferences, splash-screen, status-bar) |
-| **Optional Companion API (`api/`)** | Separate NestJS 11 + Prisma 6 + PostgreSQL scaffold (not required to run the primary `server.ts` runtime) |
+| **Frontend** | React 19, TypeScript, Vite 6, React Router 7, Tailwind CSS v4, Leaflet / `react-leaflet` (OpenStreetMap), `i18next` / `react-i18next`, Lucide React, Motion, Recharts, jsPDF, `date-fns` |
+| **Backend** | Node.js 22, Express 4 (`server.ts`, `server/`), built-in `node:sqlite` (`DatabaseSync` with WAL mode & migrations), Server-Sent Events (`server/realtime.ts`), `node:crypto`, `bcryptjs` |
+| **Mobile** | Capacitor 8 (`uz.mexrliqollar.app`) for Android & iOS with geolocation, haptics, network status, preferences, and splash screen |
+| **Security** | HS256 JWT `HttpOnly` cookies, `bcryptjs` password hashing, rate limiting (`429`), magic-byte validated private KYC uploads, strict RBAC & `super_admin` guards, `admin_audit_jurnali` audit trail, and gitignored local SQLite persistence (`data/`) |
 
 ---
 
-## Key Technical Details
+## Architecture Overview
 
-### Architecture
-- **Unified Runtime (`server.ts`):** Express serves `/api/*` REST & SSE endpoints and mounts Vite middleware in development (or serves built `dist/` assets in production) on port `3000`.
-- **Persistence (`server/db.ts` + `server/migrations.ts`):** Node.js 22 built-in SQLite (`node:sqlite` `DatabaseSync`, WAL mode) with schema migrations, spatial geo-bucket indexes (`ishchi_holati`), order lifecycle (`ish_buyurtmasi`), non-expiring & admin-dispatched offers (`buyurtma_takliflari`), temporary live GPS (`live_order_locations`), tariffs, matching settings (`offer_timeout_sec = 0` default), SOS incidents, trusted contacts, org subscriptions, and admin audit logs.
-- **Fullscreen Map Shell & Drawer (`src/pages/YandexHomePage.tsx`, `src/components/YandexDrawer.tsx`, `src/mobile/shell/`):** Full-viewport map on `/` and streamlined `/auth` onboarding across both mobile and web, with dedicated Navigation Drawer routes and a Web-only Super Admin sidebar portal.
-
-### Security Controls
-- **Authentication:** Unified `+998` phone number and `bcryptjs`-hashed password authentication (minimum 8 characters) with HS256 JWT sessions stored in `HttpOnly` cookies (`mq_session`) and persistent client device auth tokens. Blocking a user or resetting a password immediately invalidates prior sessions (`sessionValidAfter`). Legacy SMS/OTP endpoints return `410 Gone`. Auth and order-creation endpoints are rate-limited (`429`).
-- **KYC & Private Upload Protection:** Uploads are capped at 10 MB, validated by binary magic bytes (JPEG, PNG, WebP, GIF, PDF), sanitized with `SAFE_FILENAME_REGEX`, bound to owner paths (`isOwnedPrivateUploadUrl`), and served only to the owning user or `super_admin`.
-- **Authorization & Input Safety:** Explicit field allow-lists (`pickFields`) prevent mass assignment; strict server-side `super_admin` guards protect manual order dispatch (`POST /api/admin/orders/:id/dispatch`), user editing (`PATCH /api/admin/users/:id`), and permanent cascade deletion (`DELETE /api/admin/users/:id`), with safeguards preventing self-deletion or demotion/deletion of Super Admin accounts. All admin mutations and coordinate inspections are recorded in `admin_audit_jurnali`; pre-accept endpoints obfuscate worker coordinates (~250m) and strip coordinates from operational logs (`redactCoordinatesFromLogPayload`).
-- **Secret Isolation:** `vite.config.ts` sets `envPrefix: 'PUBLIC_'` so server credentials in `.env` are never bundled into client JavaScript.
-
-### Core Modules
 | Path | Responsibility |
 | --- | --- |
-| `server.ts` | Express API routes, phone/password auth & cookies, RBAC, uploads, KYC, chats, permanent user deletion & admin APIs |
-| `server/yandexRoutes.ts` | Map nearby workers, order creation & lifecycle, worker online toggle, offers, SOS, Super Admin manual dispatch & user editing |
-| `server/matching.ts` | Spatial geo-bucket ranking, 5–10–15km expansion, non-expiring offers (`NO_EXPIRY_ISO`), manual admin dispatch, atomic SQLite acceptance |
-| `server/orderStateMachine.ts` | Strict order lifecycle state transitions (`qabul_qilindi` → `yolda` → `yetib_keldi` → `jarayonda` → `yakunlandi`) |
-| `server/privacyAndCoords.ts` | Pre-accept ~250m coordinate obfuscation & log coordinate redaction |
-| `src/pages/YandexHomePage.tsx` | Fullscreen OpenStreetMap marketplace home with adaptive bottom sheet, non-expiring offer cards & live tracking |
-| `src/pages/OnboardingFlow.tsx` | Streamlined onboarding (`uz`/`ru`/`en`, phone + password sign-in/registration, role, permissions) |
-| `src/pages/super-admin/Dashboard.tsx` | Super Admin KPIs, live map & waiting-order manual dispatch queue (`Taklif yuborish` / `Biriktirish`) |
-| `src/components/admin/AdminUserEditModal.tsx` | Super Admin user profile editor (service specializations, KYC, block, password) & permanent account deletion |
-| `src/pages/SuperAdminLogin.tsx` | Web-only Super Admin login (`/super-admin-login`) leading to the 13-section Sidebar Dashboard |
-
-See [`docs/CHANGES.md`](./docs/CHANGES.md) for the earlier refactor summary, deleted legacy files list, and spatial benchmark report.
-
----
-
-## Testing
-
-### Automated Tests (Executed & Verified)
-| Command | Result | Scope Covered |
-| --- | --- | --- |
-| `npx --yes tsx --test tests/*.test.ts` | **15 passed, 0 failed** | Phone + password registration & multi-device login, auth/security PoCs, non-expiring offers (`offerTimeoutSec = 0`), Super Admin manual dispatch (`offer` & `direct`), Super Admin user editing & permanent cascade deletion, order state machine without contract gate, ~250m coordinate privacy, atomic concurrent offer accept (`200` + `409`), KYC `403`, IDOR/RBAC `403`, live GPS cleanup on finish, SOS + audit log, rate limit `429`, and **5,200-worker geo-search benchmark (`p50 ~4–5ms`)** |
-| `npm run lint` (`tsc --noEmit`) | **Passed (0 errors)** | Full TypeScript type check |
-| `npm run build` (`vite build`) | **Passed** | Production frontend bundle compilation |
-
-### Browser Verification
-- **Headless Chromium (`1440×900` & `390×844`):** Verified fullscreen map, Uzbek default locale, phone + password login & registration, Super Admin Dashboard manual order dispatch queue, Workers/Employers edit modal (with service specialization toggles) & permanent deletion flow, Matching Settings (`0 = unlimited`), and worker incoming non-expiring offer UI (`Qabul qilinguncha faol` + `Admin yo‘naltirdi`) with `0` console errors and `0` horizontal overflow.
-
-### Not Executed in This Environment (`tekshirilmadi`)
-- **Native Android APK Gradle build (`npm run apk:debug`) & device GPS/push:** **tekshirilmadi** (requires local Android SDK / JDK and physical device).
-- **iOS Xcode build (`ios/`):** **tekshirilmadi** (requires macOS + Xcode).
+| `server.ts` | Express API server, phone/password auth & JWT cookies, RBAC, private KYC uploads, chats, reviews, and static/Vite serving on port `3000` |
+| `server/db.ts` & `server/migrations.ts` | SQLite (`node:sqlite`) persistence, geo-bucket indexes, order lifecycle tables, tariffs, matching settings, SOS incidents, and audit journal |
+| `server/matching.ts` | Spatial geo-bucket ranking, radius expansion (`5 → 10 → 15 km`), manual admin dispatch, and atomic offer acceptance |
+| `server/orderStateMachine.ts` | Strict order lifecycle transition validation |
+| `server/privacyAndCoords.ts` | Pre-accept coordinate obfuscation (~250m) and coordinate redaction from logs |
+| `src/pages/` & `src/mobile/` | Map-first home screen, onboarding, worker/employer profiles, drawer pages, and web-only Super Admin dashboard |
 
 ---
 
@@ -115,7 +96,7 @@ See [`docs/CHANGES.md`](./docs/CHANGES.md) for the earlier refactor summary, del
 | **Kamolbek Omonov** | CEO & Cybersecurity Lead |
 | **Abdulboriy Sharobidinov** | CTO |
 | **Asilbek Panjiyev** | UI/UX Designer |
-| **Durdona Ostanova** | Sales |
+| **Durdona Ostanova** | Sales & Regional Partnerships |
 
 *Three of the four founders are National AI Hackathon prize winners.*
 
@@ -123,11 +104,11 @@ See [`docs/CHANGES.md`](./docs/CHANGES.md) for the earlier refactor summary, del
 
 ## Roadmap
 
-- Expand the Samarkand regional pilot with local government partners.
-- Onboard B2B partners (hotels, restaurants, clinics, offices).
-- Integrate local payment providers (**Click** and **Payme**).
-- Publish the Android application on **Google Play**.
-- Scale across all regions of Uzbekistan and into Central Asia.
+- Deepen operational pilot across all **Samarkand Region districts** alongside *Mahalla* Women’s Activists, Assistant Hokims, and *“Ishga Marhamat”* Monocenters.
+- Expand B2B onboarding across Samarkand’s tourism, hotel, healthcare, and corporate sectors.
+- Integrate national digital payment gateways (**Click** and **Payme**).
+- Publish and maintain the Android app on **Google Play**.
+- Scale the Samarkand blueprint across all regions of Uzbekistan and Central Asia.
 
 ---
 
@@ -145,40 +126,33 @@ npm install
 ```
 
 ### 2. Configure Environment Variables
-Copy the template and fill in your own values (`.env` is gitignored):
+Copy the template and fill in your values (`.env` and `data/` are gitignored so credentials and user databases are never pushed to GitHub):
 ```bash
 cp .env.example .env
 ```
 Key variables used by `server.ts`:
 - `JWT_SECRET` — secret key for signing session JWTs
 - `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD`, `SUPER_ADMIN_PHONE` — Web-only Super Admin credentials (`/super-admin-login`)
-- `SQLITE_DB_PATH` — optional path to SQLite file (defaults to `data/mehrli_qollar.db`)
+- `SQLITE_DB_PATH` — optional SQLite path (defaults to `data/mehrli_qollar.db`)
 - `CORS_ORIGIN` / `PUBLIC_API_URL` — optional origin and public API URL configuration
-- *(Optional)* `TELEGRAM_CLIENT_ID`, `TELEGRAM_CLIENT_SECRET`, `TELEGRAM_BOT_USERNAME` — optional Telegram OIDC configuration if enabled
 
 ### 3. Run in Development Mode
-Starts Express API + Vite frontend together on `http://localhost:3000` (Super Admin Web portal at `http://localhost:3000/super-admin-login`):
+Starts Express API + Vite frontend together on `http://localhost:3000` (Super Admin portal at `http://localhost:3000/super-admin-login`):
 ```bash
 npm run dev
 ```
 
-### 4. Type Check, Build & Run Production Server
+### 4. Type Check, Build, Test & Production Start
 ```bash
 npm run lint
 npm run build
+npx --yes tsx --test tests/*.test.ts
 npm start
 ```
 
-### 5. Run Automated Tests
-```bash
-npx --yes tsx --test tests/*.test.ts
-```
-
-### 6. Android Build (Capacitor)
-Sync the production web bundle into `android/` and build a debug APK:
+### 5. Android Build (Capacitor)
 ```bash
 npm run build:apk
 npm run apk:debug
 ```
-*(Or open the project in Android Studio with `npm run cap:open`.)*
-
+*(Or open the Android project in Android Studio with `npm run cap:open`.)*
