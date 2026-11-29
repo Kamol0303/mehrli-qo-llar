@@ -400,6 +400,7 @@ export class AppDatabase {
     this.seedImportedEarningsV3();
     this.seedWorkers6500kV4();
     this.seedWorkersOrdersAndZeroEarningsV5();
+    this.seedBrigadesV6();
   }
 
   private initSchema() {
@@ -2382,6 +2383,245 @@ export class AppDatabase {
       }
     } catch {
       /* ignore workers/orders v5 seed failure */
+    }
+  }
+
+  private seedBrigadesV6() {
+    if (this.dbPath === ':memory:') return;
+    if (this.getSetting<boolean>('brigades_v6_done', false)) return;
+
+    try {
+      const existingBrigades = Number(
+        (this.sqlite.prepare('SELECT COUNT(*) as c FROM ishchi_brigadalar').get() as { c?: number })?.c ?? 0,
+      );
+      const workers = this.listUsers().filter((u) => u.role === 'worker');
+      const employers = this.listUsers().filter((u) => u.role === 'employer');
+      if (workers.length < 15) return;
+
+      const brigadeTemplates: Array<{
+        id: string;
+        name: string;
+        district: string;
+        lat: number;
+        lng: number;
+        serviceType: 'childcare' | 'house_cleaning' | 'hotel_cleaning' | 'postpartum_care' | 'elder_care' | 'other';
+        specialtyNote: string;
+        memberCount: number;
+        unitRate: number;
+        completedOrders: number;
+        rating: number;
+      }> = [
+        {
+          id: 'brig_urgut_01',
+          name: 'Urgut Hosil Brigadasi',
+          district: 'Urgut',
+          lat: 39.4022,
+          lng: 67.2431,
+          serviceType: 'other',
+          specialtyNote: 'Dala ishlari: Kartoshka, pomidor va bog‘ hosilini yig‘ish (15–20 kishi)',
+          memberCount: 20,
+          unitRate: 210000,
+          completedOrders: 18,
+          rating: 4.9,
+        },
+        {
+          id: 'brig_toyloq_02',
+          name: 'Toyloq Bog‘bonlar Guruhi',
+          district: 'Toyloq',
+          lat: 39.5878,
+          lng: 67.0856,
+          serviceType: 'other',
+          specialtyNote: 'Dala ishlari: Piyoz, sabzi terimi va bog‘ parvarishi (15 kishi)',
+          memberCount: 15,
+          unitRate: 200000,
+          completedOrders: 14,
+          rating: 4.9,
+        },
+        {
+          id: 'brig_pastdargom_03',
+          name: 'Pastdarg‘om Dalachi Brigadasi',
+          district: 'Pastdarg‘om',
+          lat: 39.7133,
+          lng: 66.7439,
+          serviceType: 'other',
+          specialtyNote: 'Dala ishlari: Poliz ekinlari, kartoshka va piyoz yig‘imi (20 kishi)',
+          memberCount: 20,
+          unitRate: 220000,
+          completedOrders: 21,
+          rating: 5.0,
+        },
+        {
+          id: 'brig_samarkand_04',
+          name: 'Samarqand Tozalik Brigadasi',
+          district: 'Samarqand shahar',
+          lat: 39.6542,
+          lng: 66.9597,
+          serviceType: 'house_cleaning',
+          specialtyNote: 'Katta hovli, ko‘p qavatli uy va tadbir joylarini tozalash (15 kishi)',
+          memberCount: 15,
+          unitRate: 180000,
+          completedOrders: 24,
+          rating: 4.9,
+        },
+        {
+          id: 'brig_registon_05',
+          name: 'Registon Mehmonxona Xizmati Guruhi',
+          district: 'Samarqand shahar',
+          lat: 39.6548,
+          lng: 66.9756,
+          serviceType: 'hotel_cleaning',
+          specialtyNote: 'Mehmonxona, restoran va dam olish maskanlari tozalash smenasi (16 kishi)',
+          memberCount: 16,
+          unitRate: 200000,
+          completedOrders: 19,
+          rating: 4.9,
+        },
+        {
+          id: 'brig_jomboy_06',
+          name: 'Jomboy Uzumzor Brigadasi',
+          district: 'Jomboy',
+          lat: 39.7003,
+          lng: 67.0933,
+          serviceType: 'other',
+          specialtyNote: 'Dala ishlari: Uzum, olma va sabzavot hosilini terish (18 kishi)',
+          memberCount: 18,
+          unitRate: 215000,
+          completedOrders: 16,
+          rating: 4.8,
+        },
+        {
+          id: 'brig_bulungur_07',
+          name: 'Bulung‘ur Agro Guruhi',
+          district: 'Bulung‘ur',
+          lat: 39.7647,
+          lng: 67.2714,
+          serviceType: 'other',
+          specialtyNote: 'Dala ishlari: Kartoshka, karam va issiqxona yig‘im-terimi (20 kishi)',
+          memberCount: 20,
+          unitRate: 225000,
+          completedOrders: 15,
+          rating: 4.9,
+        },
+        {
+          id: 'brig_oqdaryo_08',
+          name: 'Oqdaryo Issiqxona Brigadasi',
+          district: 'Oqdaryo',
+          lat: 39.8112,
+          lng: 66.8142,
+          serviceType: 'other',
+          specialtyNote: 'Dala ishlari: Issiqxonada pomidor, bodring parvarishi va terim (15 kishi)',
+          memberCount: 15,
+          unitRate: 195000,
+          completedOrders: 12,
+          rating: 4.8,
+        },
+      ];
+
+      this.sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        const now = nowIso();
+        if (existingBrigades === 0) {
+          const insertBrig = this.sqlite.prepare(`
+            INSERT OR IGNORE INTO ishchi_brigadalar (
+              id, name, leader_id, leader_name, leader_phone, district, region,
+              service_type, specialty_note, member_count, member_ids_json,
+              rating, completed_orders, is_verified, is_active, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 'Samarqand viloyati', ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)
+          `);
+
+          const insertBrigOrder = this.sqlite.prepare(`
+            INSERT OR IGNORE INTO ish_buyurtmasi (
+              id, employer_id, employer_name, worker_id, worker_name, contract_id,
+              service_type, duration_type, payment_method, recommended_rate, agreed_rate,
+              lat, lng, address_text, district, note, status, current_radius_km, search_step,
+              contract_signed, employer_rated, worker_rated, status_history,
+              order_mode, worker_count, brigade_id, brigade_name,
+              created_at, updated_at, matched_at, accepted_at, started_at, expires_at
+            ) VALUES (?, ?, ?, ?, ?, NULL, ?, 'full_day', 'cash', ?, ?, ?, ?, ?, ?, ?, ?, 15, 1, 1, 0, 0, ?, 'brigada', ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+          `);
+
+          let cursor = 0;
+          brigadeTemplates.forEach((tpl, idx) => {
+            const members: StoredUser[] = [];
+            for (let m = 0; m < tpl.memberCount; m += 1) {
+              members.push(workers[(cursor + m) % workers.length]);
+            }
+            cursor = (cursor + tpl.memberCount) % workers.length;
+            const leader = members[0];
+            const memberIds = members.map((u) => u.id);
+
+            insertBrig.run(
+              tpl.id,
+              tpl.name,
+              leader.id,
+              leader.fullName,
+              leader.phoneNumber,
+              tpl.district,
+              tpl.serviceType,
+              tpl.specialtyNote,
+              tpl.memberCount,
+              JSON.stringify(memberIds),
+              tpl.rating,
+              tpl.completedOrders,
+              now,
+              now,
+            );
+
+            if (idx < 6 && employers.length > 0) {
+              const emp = employers[(idx * 13 + 5) % employers.length];
+              const totalRate = tpl.unitRate * tpl.memberCount;
+              const status = idx % 2 === 0 ? 'jarayonda' : 'qabul_qilindi';
+              const createdAt = new Date(Date.now() - (idx + 1) * 3600_000).toISOString();
+              const matchedAt = new Date(Date.parse(createdAt) + 120_000).toISOString();
+              const acceptedAt = new Date(Date.parse(createdAt) + 300_000).toISOString();
+              const startedAt = status === 'jarayonda' ? new Date(Date.parse(createdAt) + 900_000).toISOString() : null;
+              const history = JSON.stringify([
+                { status: 'qidirilmoqda', at: createdAt },
+                { status: 'qabul_qilindi', at: acceptedAt },
+                ...(startedAt ? [{ status: 'jarayonda', at: startedAt }] : []),
+              ]);
+
+              insertBrigOrder.run(
+                `ord_brig_${String(idx + 1).padStart(3, '0')}`,
+                emp.id,
+                emp.companyName || emp.fullName,
+                leader.id,
+                `${tpl.name} (${tpl.memberCount} kishi)`,
+                tpl.serviceType,
+                totalRate,
+                totalRate,
+                tpl.lat,
+                tpl.lng,
+                `${tpl.district}, brigada obyekti`,
+                tpl.district,
+                `Brigada (${tpl.memberCount} kishi): ${tpl.specialtyNote}`,
+                status,
+                history,
+                tpl.memberCount,
+                tpl.id,
+                tpl.name,
+                createdAt,
+                now,
+                matchedAt,
+                acceptedAt,
+                startedAt,
+              );
+            }
+          });
+        }
+
+        this.setSetting('brigades_v6_done', true);
+        this.sqlite.exec('COMMIT');
+      } catch (err) {
+        try {
+          this.sqlite.exec('ROLLBACK');
+        } catch {
+          /* ignore rollback failure */
+        }
+        throw err;
+      }
+    } catch {
+      /* ignore brigades v6 seed failure */
     }
   }
 

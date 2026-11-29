@@ -355,6 +355,53 @@ export const MIGRATIONS: MigrationDef[] = [
       `);
     },
   },
+  {
+    version: 3,
+    name: '003_brigade_groups',
+    up: (sqlite: DatabaseSync) => {
+      sqlite.exec(`
+        CREATE TABLE IF NOT EXISTS ishchi_brigadalar (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          leader_id TEXT,
+          leader_name TEXT NOT NULL,
+          leader_phone TEXT,
+          district TEXT NOT NULL DEFAULT 'Samarqand shahar',
+          region TEXT NOT NULL DEFAULT 'Samarqand viloyati',
+          service_type TEXT NOT NULL DEFAULT 'other',
+          specialty_note TEXT,
+          member_count INTEGER NOT NULL DEFAULT 15,
+          member_ids_json TEXT NOT NULL DEFAULT '[]',
+          rating REAL NOT NULL DEFAULT 4.9,
+          completed_orders INTEGER NOT NULL DEFAULT 0,
+          is_verified INTEGER NOT NULL DEFAULT 1,
+          is_active INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_brigada_district ON ishchi_brigadalar(district, is_active);
+        CREATE INDEX IF NOT EXISTS idx_brigada_service ON ishchi_brigadalar(service_type, is_active);
+      `);
+
+      const cols = sqlite.prepare('PRAGMA table_info(ish_buyurtmasi)').all() as Array<{ name: string }>;
+      const colSet = new Set(cols.map((c) => c.name));
+      if (!colSet.has('order_mode')) {
+        sqlite.exec(`ALTER TABLE ish_buyurtmasi ADD COLUMN order_mode TEXT NOT NULL DEFAULT 'single';`);
+      }
+      if (!colSet.has('worker_count')) {
+        sqlite.exec(`ALTER TABLE ish_buyurtmasi ADD COLUMN worker_count INTEGER NOT NULL DEFAULT 1;`);
+      }
+      if (!colSet.has('brigade_id')) {
+        sqlite.exec(`ALTER TABLE ish_buyurtmasi ADD COLUMN brigade_id TEXT;`);
+      }
+      if (!colSet.has('brigade_name')) {
+        sqlite.exec(`ALTER TABLE ish_buyurtmasi ADD COLUMN brigade_name TEXT;`);
+      }
+    },
+    down: (sqlite: DatabaseSync) => {
+      sqlite.exec(`DROP TABLE IF EXISTS ishchi_brigadalar;`);
+    },
+  },
 ];
 
 export function runMigrations(sqlite: DatabaseSync): void {
