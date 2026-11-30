@@ -26,8 +26,18 @@ async function startTestServer(dbPath: string) {
 function resolvePythonBin(): string {
   const envBin = process.env.AI_PYTHON_BIN?.trim();
   if (envBin && existsSync(envBin)) return envBin;
+  const workspaceVenv = join(process.cwd(), '.venv', 'bin', 'python');
+  if (existsSync(workspaceVenv)) return workspaceVenv;
   if (existsSync('/opt/ai-venv/bin/python')) return '/opt/ai-venv/bin/python';
   return 'python3';
+}
+
+function resolveLlamaModelPath(): string {
+  const envPath = process.env.LLAMA_MODEL_PATH?.trim();
+  if (envPath && existsSync(envPath)) return envPath;
+  const workspaceModel = join(process.cwd(), 'data', 'models', 'Llama-3.2-1B-Instruct-Q4_K_M.gguf');
+  if (existsSync(workspaceModel)) return workspaceModel;
+  return '/opt/ai-models/Llama-3.2-1B-Instruct-Q4_K_M.gguf';
 }
 
 function hasFullPythonAiRuntime(): { ok: boolean; reason?: string } {
@@ -46,8 +56,7 @@ function hasFullPythonAiRuntime(): { ok: boolean; reason?: string } {
       reason: `Python AI/ML packages not installed for ${py} (install ai_service/requirements.txt + tesseract-ocr)`,
     };
   }
-  const modelPath =
-    process.env.LLAMA_MODEL_PATH?.trim() || '/opt/ai-models/Llama-3.2-1B-Instruct-Q4_K_M.gguf';
+  const modelPath = resolveLlamaModelPath();
   if (!existsSync(modelPath)) {
     return {
       ok: false,
@@ -194,6 +203,8 @@ test('Real AI/ML Stack E2E: XGBoost, Prophet, PyTorch LSTM, Tesseract OCR, Local
     t.skip(runtime.reason || 'Python AI/ML runtime not installed in this environment');
     return;
   }
+
+  aiBridge.setPort(Number(process.env.TEST_AI_SERVICE_PORT || 8019));
 
   const tempDir = mkdtempSync(join(tmpdir(), 'mq-ai-ml-'));
   const dbPath = join(tempDir, 'ai-test.db');

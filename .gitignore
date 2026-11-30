@@ -38,6 +38,14 @@ data/*.db-shm
 *.sqlite-shm
 *.sqlite3
 
+# Local Python AI/ML runtime & downloaded GGUF model weights (never commit)
+.venv/
+data/models/
+*.gguf
+__pycache__/
+*.pyc
+ai_service/**/__pycache__/
+
 # API env
 api/.env
 api/node_modules/

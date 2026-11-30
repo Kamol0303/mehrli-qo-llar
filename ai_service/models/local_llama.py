@@ -9,6 +9,9 @@ from llama_cpp import Llama
 from db_reader import fetch_platform_context
 
 DEFAULT_MODEL_PATH = "/opt/ai-models/Llama-3.2-1B-Instruct-Q4_K_M.gguf"
+WORKSPACE_MODEL_PATH = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "data", "models", "Llama-3.2-1B-Instruct-Q4_K_M.gguf")
+)
 
 _lock = threading.Lock()
 _llm: Optional[Llama] = None
@@ -20,12 +23,16 @@ def resolve_model_path() -> str:
     env_path = os.environ.get("LLAMA_MODEL_PATH", "").strip()
     if env_path and os.path.isfile(env_path):
         return env_path
+    if os.path.isfile(WORKSPACE_MODEL_PATH):
+        return WORKSPACE_MODEL_PATH
     if os.path.isfile(DEFAULT_MODEL_PATH):
         return DEFAULT_MODEL_PATH
     local_alt = os.path.abspath(
         os.path.join(os.path.dirname(__file__), "..", "models", "Llama-3.2-1B-Instruct-Q4_K_M.gguf")
     )
-    return local_alt
+    if os.path.isfile(local_alt):
+        return local_alt
+    return WORKSPACE_MODEL_PATH
 
 
 def _get_llm() -> Llama:
@@ -74,19 +81,20 @@ def _build_system_prompt(lang: str, ctx: Dict[str, Any]) -> str:
         )
 
     return (
-        "Sen 'Mehrli Qo'llar' (Samarqand ayollar xavfsiz xizmat platformasi) rasmiy 24/7 local LLaMA yordamchisisan.\n"
+        "Sen 'Mehrli Qo'llar' (O'zbekiston bo'ylab ayollar bandligi va xavfsiz xizmat platformasi; rasmiy hamkor: Toyloq tumani hokimligi va hamkor tashkilotlar) rasmiy 24/7 local LLaMA yordamchisisan.\n"
         f"{lang_instruction}\n"
+        "MUHIM QOIDA: Foydalanuvchi savolini takrorlama. Har doim 1-2-3 qadamli aniq amaliy yo'riqnoma yoz.\n"
         "Platforma faktlari (real bazadan):\n"
         f"- Jami ishchilar: {ctx.get('workers_count', 0)}, KYC tasdiqlangan: {ctx.get('verified_workers_count', 0)}.\n"
         f"- Jami buyurtmalar: {ctx.get('orders_count', 0)}.\n"
         f"- Faol brigadalar (15-20 kishilik guruhlar): {brigade_summary}.\n"
         f"- Asosiy tariflar: {tariff_lines}.\n"
-        "- Xizmat turlari: Bola parvarishi, Uy tozalash, Mehmonxona tozalash, Chilla parvarishi, Keksalar parvarishi, Boshqa uy xizmatlari (izoh majburiy).\n"
-        "- Buyurtma rejimlari: Yakka ishchi yoki Brigada (2-100 kishi, tayyor brigada tanlash mumkin).\n"
-        "- KYC: pasport va selfi yuklab tasdiqlash; Super Admin Tesseract OCR orqali tekshiradi.\n"
-        "- Xavfsizlik: SOS tugmasi, aniq koordinatalar qabul qilinmaguncha yashiriladi.\n"
+        "- Buyurtma berish qadamlari: 1) Bosh sahifada 'Yakka ishchi' yoki 'Brigada (Guruh)' tanlang; 2) Xizmat turini (Bola parvarishi, Uy tozalash, Mehmonxona tozalash, Chilla parvarishi, Keksalar parvarishi, Boshqa uy xizmatlari — bunda qisqa izoh majburiy) va muddatni (Soatlik/Yarim kun/To'liq kun) tanlang; 3) Manzilni kiriting va buyurtmani tasdiqlang.\n"
+        "- Brigada chaqirish: 'Brigada (Guruh)' bo'limini tanlang, ishchilar sonini (masalan 15-20 kishi) yoki tayyor brigadani tanlab buyurtma bering.\n"
+        "- KYC tasdiqlash: Profil -> Tasdiqlash bo'limida pasport/ID rasmi va jonli selfi yuklang; Super Admin Tesseract OCR yordamida tekshiradi.\n"
+        "- Xavfsizlik va SOS: Ish davomida 1 bosishli SOS tugmasi mavjud, ishonchli shaxslar va dispetcherlik markaziga xabar boradi; qabul qilinmaguncha aniq manzil ~250m yashiriladi.\n"
         f"{user_line}\n"
-        "Qisqa (2-5 jumla), aniq amaliy yo'riqnoma ber."
+        "Javobni aniq, tushunarli va 2-5 jumlada ber."
     )
 
 

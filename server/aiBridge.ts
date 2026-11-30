@@ -42,9 +42,9 @@ export interface AiEngineHealth {
 class PythonAiBridge {
   private proc: ChildProcess | null = null;
   private startPromise: Promise<void> | null = null;
-  private readonly port: number;
+  private port: number;
   private readonly internalToken: string;
-  private readonly baseUrl: string;
+  private baseUrl: string;
   private readonly pythonBin: string;
   private readonly aiDir: string;
   private shuttingDown = false;
@@ -56,8 +56,11 @@ class PythonAiBridge {
     this.aiDir = resolve(process.cwd(), 'ai_service');
 
     const envBin = process.env.AI_PYTHON_BIN?.trim();
+    const workspaceVenv = resolve(process.cwd(), '.venv', 'bin', 'python');
     if (envBin && existsSync(envBin)) {
       this.pythonBin = envBin;
+    } else if (existsSync(workspaceVenv)) {
+      this.pythonBin = workspaceVenv;
     } else if (existsSync('/opt/ai-venv/bin/python')) {
       this.pythonBin = '/opt/ai-venv/bin/python';
     } else {
@@ -65,11 +68,22 @@ class PythonAiBridge {
     }
   }
 
+  setPort(port: number): void {
+    if (this.proc && this.proc.exitCode === null && !this.proc.killed) {
+      return;
+    }
+    this.port = port;
+    this.baseUrl = `http://127.0.0.1:${this.port}`;
+  }
+
   private async isAlive(): Promise<boolean> {
     try {
       const controller = new AbortController();
       const t = setTimeout(() => controller.abort(), 1500);
-      const res = await fetch(`${this.baseUrl}/health`, { signal: controller.signal });
+      const res = await fetch(`${this.baseUrl}/health`, {
+        headers: { 'X-AI-Internal-Token': this.internalToken },
+        signal: controller.signal,
+      });
       clearTimeout(t);
       return res.ok;
     } catch {
@@ -91,6 +105,15 @@ class PythonAiBridge {
       this.startPromise = null;
     });
     return this.startPromise;
+  }
+
+  private resolvePythonBin(): string {
+    const envBin = process.env.AI_PYTHON_BIN?.trim();
+    const workspaceVenv = resolve(process.cwd(), '.venv', 'bin', 'python');
+    if (envBin && existsSync(envBin)) return envBin;
+    if (existsSync(workspaceVenv)) return workspaceVenv;
+    if (existsSync('/opt/ai-venv/bin/python')) return '/opt/ai-venv/bin/python';
+    return this.pythonBin;
   }
 
   private async spawnAndWait(): Promise<void> {
@@ -117,7 +140,8 @@ class PythonAiBridge {
       'warning',
     ];
 
-    const child = spawn(this.pythonBin, args, {
+    const pythonBin = this.resolvePythonBin();
+    const child = spawn(pythonBin, args, {
       cwd: this.aiDir,
       shell: false,
       stdio: ['ignore', 'pipe', 'pipe'],
