@@ -3,7 +3,12 @@ import { Banknote, CheckCircle, Loader2, Save } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../../components/DashboardLayout';
 import { api } from '../../lib/api';
-import { formatSom, YANDEX_DURATIONS, YANDEX_SERVICES } from '../../constants/yandexServices';
+import {
+  MIN_ORDER_RATE_SOM,
+  formatSom,
+  YANDEX_DURATIONS,
+  YANDEX_SERVICES,
+} from '../../constants/yandexServices';
 import type { TariffRate, YandexDurationType, YandexServiceType } from '../../types';
 
 export default function SuperAdminTariffsPage() {
@@ -24,6 +29,7 @@ export default function SuperAdminTariffsPage() {
   const [loading, setLoading] = useState(true);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [savedKey, setSavedKey] = useState<string | null>(null);
+  const [rateError, setRateError] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -47,14 +53,20 @@ export default function SuperAdminTariffsPage() {
 
   const handleSave = async (serviceType: YandexServiceType, durationType: YandexDurationType) => {
     const key = `${serviceType}_${durationType}`;
-    const rateSom = Number(drafts[key]);
-    if (!Number.isFinite(rateSom) || rateSom <= 0) return;
+    const rateSom = Math.round(Number(drafts[key]));
+    if (!Number.isFinite(rateSom) || rateSom < MIN_ORDER_RATE_SOM) {
+      setRateError(t('yandex.custom_rate_min_error'));
+      return;
+    }
+    setRateError('');
     setSavingKey(key);
     try {
       await api.adminYandex.updateTariff({ serviceType, durationType, rateSom });
       setSavedKey(key);
       await load();
       setTimeout(() => setSavedKey(null), 2000);
+    } catch (err) {
+      setRateError(err instanceof Error ? err.message : t('errors.unexpected'));
     } finally {
       setSavingKey(null);
     }
@@ -69,9 +81,15 @@ export default function SuperAdminTariffsPage() {
           </div>
           <div>
             <h1 className="text-2xl font-black text-foreground tracking-tight">{t('super_admin.nav_tariffs')}</h1>
-            <p className="text-xs text-muted-foreground">{rates.length}</p>
+            <p className="text-xs text-muted-foreground">{t('yandex.min_wage_hint')} · {rates.length}</p>
           </div>
         </div>
+
+        {rateError && (
+          <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700">
+            {rateError}
+          </p>
+        )}
 
         <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
           {loading ? (
@@ -99,10 +117,13 @@ export default function SuperAdminTariffsPage() {
                           <div className="flex items-center gap-1.5">
                             <input
                               type="number"
-                              min={1000}
+                              min={MIN_ORDER_RATE_SOM}
                               step={5000}
                               value={drafts[key] || ''}
-                              onChange={(e) => setDrafts((prev) => ({ ...prev, [key]: e.target.value }))}
+                              onChange={(e) => {
+                                setDrafts((prev) => ({ ...prev, [key]: e.target.value }));
+                                if (rateError) setRateError('');
+                              }}
                               className="w-28 min-h-[38px] rounded-lg border border-border bg-background px-2.5 text-xs font-bold tabular-nums"
                               aria-label={`${svc.id} ${dur.id}`}
                             />

@@ -48,3 +48,52 @@ export function formatSom(amount: number | undefined | null, lang?: string): str
   return `${n.toLocaleString(numLocale)} ${unit}`;
 }
 
+export const UZ_MIN_MONTHLY_WAGE_SOM = 1_155_000;
+export const LABOR_CODE_WORKDAYS_PER_MONTH = 25.3;
+export const SAMARKAND_DAILY_RATE_RANGE = { min: 150_000, max: 200_000 } as const;
+export const MIN_ORDER_RATE_SOM = 50_000;
+export const MAX_ORDER_RATE_SOM = 50_000_000;
+
+export const DEFAULT_MINIMUM_WAGE_TARIFFS: Record<
+  YandexServiceType,
+  Record<YandexDurationType, number>
+> = {
+  childcare: { hourly: 50_000, half_day: 90_000, full_day: 150_000 },
+  house_cleaning: { hourly: 50_000, half_day: 100_000, full_day: 170_000 },
+  hotel_cleaning: { hourly: 55_000, half_day: 115_000, full_day: 190_000 },
+  postpartum_care: { hourly: 60_000, half_day: 120_000, full_day: 200_000 },
+  elder_care: { hourly: 50_000, half_day: 110_000, full_day: 180_000 },
+  other: { hourly: 50_000, half_day: 90_000, full_day: 150_000 },
+};
+
+export function getDefaultTariffRate(
+  serviceType: YandexServiceType,
+  durationType: YandexDurationType,
+): number {
+  const svc = DEFAULT_MINIMUM_WAGE_TARIFFS[serviceType];
+  if (svc) return Math.max(MIN_ORDER_RATE_SOM, svc[durationType]);
+  return durationType === 'half_day' ? 100_000 : durationType === 'full_day' ? 170_000 : MIN_ORDER_RATE_SOM;
+}
+
+export function parseCustomRateInput(raw: string): {
+  ok: boolean;
+  value: number | null;
+  errorKey?: 'custom_rate_invalid_error' | 'custom_rate_min_error' | 'custom_rate_too_high_error';
+} {
+  const cleaned = raw.replace(/[\s,_'\u00A0]/g, '').trim();
+  if (!cleaned) return { ok: true, value: null };
+  if (!/^-?\d+(\.\d+)?$/.test(cleaned)) {
+    return { ok: false, value: null, errorKey: 'custom_rate_invalid_error' };
+  }
+  const num = Math.round(Number(cleaned));
+  if (!Number.isFinite(num)) {
+    return { ok: false, value: null, errorKey: 'custom_rate_invalid_error' };
+  }
+  if (num < MIN_ORDER_RATE_SOM) {
+    return { ok: false, value: null, errorKey: 'custom_rate_min_error' };
+  }
+  if (num > MAX_ORDER_RATE_SOM) {
+    return { ok: false, value: null, errorKey: 'custom_rate_too_high_error' };
+  }
+  return { ok: true, value: num };
+}

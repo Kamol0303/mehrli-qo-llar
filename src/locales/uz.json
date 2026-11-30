@@ -1706,7 +1706,15 @@
     "brigade_total_breakdown": "{{count}} kishi × {{unit}}",
     "brigade_searching_title": "Brigada ({{count}} kishi) qidirilmoqda",
     "brigade_leader_label": "Yetakchi: {{name}}",
-    "brigade_completed_jobs": "{{count}} ta ish"
+    "brigade_completed_jobs": "{{count}} ta ish",
+    "min_wage_hint": "Kundalik bozor: 150–200 ming so‘m/kun (÷25,3) · min. 50 000 so‘m",
+    "custom_rate_label": "Ixtiyoriy narx (so‘m)",
+    "custom_rate_placeholder": "Masalan: 75 000 (kamida 50 000)",
+    "custom_rate_min_error": "Ixtiyoriy narx eng kamida 50 000 so‘m bo‘lishi kerak",
+    "custom_rate_invalid_error": "To‘g‘ri raqam kiriting (kamida 50 000 so‘m)",
+    "custom_rate_too_high_error": "Kiritilgan narx 50 000 000 so‘mdan oshmasligi kerak",
+    "custom_rate_reset": "Tavsiya etilgan narxga qaytarish",
+    "total_rate_label": "Taklif narxi"
   },
   "drawer": {
     "menu": "Menyu",

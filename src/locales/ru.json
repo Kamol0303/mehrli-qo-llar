@@ -1706,7 +1706,15 @@
     "brigade_total_breakdown": "{{count}} чел. × {{unit}}",
     "brigade_searching_title": "Ищем бригаду ({{count}} чел.)",
     "brigade_leader_label": "Бригадир: {{name}}",
-    "brigade_completed_jobs": "{{count}} заказов"
+    "brigade_completed_jobs": "{{count}} заказов",
+    "min_wage_hint": "Рынок (Самарканд): 150–200 тыс. сум/день (÷25,3) · мин. 50 000 сум",
+    "custom_rate_label": "Своя цена (необязательно, сум)",
+    "custom_rate_placeholder": "Например: 75 000 (от 50 000)",
+    "custom_rate_min_error": "Своя цена должна быть не менее 50 000 сум",
+    "custom_rate_invalid_error": "Введите корректную сумму (минимум 50 000 сум)",
+    "custom_rate_too_high_error": "Сумма не должна превышать 50 000 000 сум",
+    "custom_rate_reset": "Сбросить к тарифу",
+    "total_rate_label": "Предлагаемая цена"
   },
   "drawer": {
     "menu": "Меню",

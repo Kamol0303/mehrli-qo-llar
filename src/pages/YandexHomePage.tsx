@@ -6,6 +6,7 @@ import { Geolocation } from '@capacitor/geolocation';
 import {
   AlertTriangle,
   Baby,
+  Banknote,
   Building2,
   CheckCircle2,
   Clock,
@@ -46,11 +47,14 @@ import type {
   YandexServiceType,
 } from '../types';
 import {
+  MIN_ORDER_RATE_SOM,
   SAMARKAND_DEFAULT_COORDS,
   SAMARKAND_DISTRICTS,
   YANDEX_DURATIONS,
   YANDEX_SERVICES,
   formatSom,
+  getDefaultTariffRate,
+  parseCustomRateInput,
 } from '../constants/yandexServices';
 import YandexGoMap from '../components/map/YandexGoMap';
 import YandexDrawer from '../components/YandexDrawer';
@@ -107,10 +111,13 @@ export default function YandexHomePage() {
   const [addressText, setAddressText] = useState('');
   const [orderNote, setOrderNote] = useState('');
   const [noteError, setNoteError] = useState('');
+  const [customRateInput, setCustomRateInput] = useState('');
+  const [rateError, setRateError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [uiError, setUiError] = useState('');
   const [uiToast, setUiToast] = useState('');
   const otherNoteRef = useRef<HTMLTextAreaElement | null>(null);
+  const customRateRef = useRef<HTMLInputElement | null>(null);
 
   // Active order & worker state
   const [activeOrder, setActiveOrder] = useState<YandexOrder | null>(null);
@@ -157,11 +164,15 @@ export default function YandexHomePage() {
     });
   }, [brigades, serviceType]);
 
-  const currentUnitPrice = useMemo(() => {
+  const baseUnitPrice = useMemo(() => {
     const found = rates.find((r) => r.serviceType === serviceType && r.durationType === durationType);
-    if (found) return found.rateSom;
-    return durationType === 'hourly' ? 60000 : durationType === 'half_day' ? 180000 : 320000;
+    if (found) return Math.max(MIN_ORDER_RATE_SOM, found.rateSom);
+    return getDefaultTariffRate(serviceType, durationType);
   }, [rates, serviceType, durationType]);
+
+  const parsedCustomRate = useMemo(() => parseCustomRateInput(customRateInput), [customRateInput]);
+  const currentUnitPrice =
+    parsedCustomRate.ok && parsedCustomRate.value !== null ? parsedCustomRate.value : baseUnitPrice;
 
   const safeWorkerCount = Math.max(2, Math.min(100, Math.round(Number(workerCount) || 15)));
   const estimatedTotalPrice = orderMode === 'brigada' ? currentUnitPrice * safeWorkerCount : currentUnitPrice;
@@ -361,7 +372,15 @@ export default function YandexHomePage() {
         return;
       }
     }
+    if (!parsedCustomRate.ok) {
+      const msg = t(`yandex.${parsedCustomRate.errorKey || 'custom_rate_min_error'}`);
+      setRateError(msg);
+      setUiError(msg);
+      customRateRef.current?.focus();
+      return;
+    }
     setNoteError('');
+    setRateError('');
     setUiError('');
     setSubmitting(true);
     try {
@@ -377,11 +396,14 @@ export default function YandexHomePage() {
         orderMode,
         workerCount: orderMode === 'brigada' ? safeWorkerCount : 1,
         brigadeId: orderMode === 'brigada' && selectedBrigadeId ? selectedBrigadeId : undefined,
+        customRateSom: parsedCustomRate.value ?? undefined,
       });
       setActiveOrder(res.order);
       setAddressText('');
       setOrderNote('');
       setNoteError('');
+      setCustomRateInput('');
+      setRateError('');
     } catch (err) {
       setUiError(err instanceof Error ? err.message : t('errors.unexpected'));
     } finally {
@@ -1472,15 +1494,19 @@ export default function YandexHomePage() {
                 )}
               </div>
 
-              {/* Step 2: 3 Durations with Recommended Tariff */}
-              <div>
-                <p className="text-[11px] font-bold text-muted-foreground mb-1.5">{t('yandex.select_duration')}</p>
+              {/* Step 2: 3 Durations with MHTEKM-based Tariff + Optional Custom Rate */}
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold text-muted-foreground">{t('yandex.select_duration')}</p>
                 <div className="grid grid-cols-3 gap-1.5">
                   {YANDEX_DURATIONS.map((dur) => {
                     const active = durationType === dur.id;
-                    const price =
-                      rates.find((r) => r.serviceType === serviceType && r.durationType === dur.id)?.rateSom ??
-                      (dur.id === 'hourly' ? 60000 : dur.id === 'half_day' ? 180000 : 320000);
+                    const rowRate = rates.find(
+                      (r) => r.serviceType === serviceType && r.durationType === dur.id,
+                    )?.rateSom;
+                    const price = Math.max(
+                      MIN_ORDER_RATE_SOM,
+                      rowRate ?? getDefaultTariffRate(serviceType, dur.id),
+                    );
                     return (
                       <button
                         key={dur.id}
@@ -1503,6 +1529,63 @@ export default function YandexHomePage() {
                       </button>
                     );
                   })}
+                </div>
+                <p className="text-[11px] text-muted-foreground tabular-nums leading-snug">
+                  {t('yandex.min_wage_hint')}
+                </p>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="custom-order-rate"
+                    className="block text-[11px] font-bold text-muted-foreground"
+                  >
+                    {t('yandex.custom_rate_label')}
+                  </label>
+                  <div className="relative flex items-center">
+                    <Banknote className="w-4 h-4 text-muted-foreground absolute left-3.5 pointer-events-none" />
+                    <input
+                      ref={customRateRef}
+                      id="custom-order-rate"
+                      type="text"
+                      inputMode="numeric"
+                      value={customRateInput}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCustomRateInput(val);
+                        const check = parseCustomRateInput(val);
+                        if (check.ok) {
+                          setRateError('');
+                        } else {
+                          setRateError(t(`yandex.${check.errorKey || 'custom_rate_min_error'}`));
+                        }
+                      }}
+                      placeholder={t('yandex.custom_rate_placeholder')}
+                      aria-invalid={Boolean(rateError)}
+                      className={`w-full min-h-[42px] pl-10 pr-10 py-1.5 rounded-2xl border bg-background text-xs font-semibold tabular-nums focus:outline-none focus:ring-2 ${
+                        rateError
+                          ? 'border-rose-500 focus:ring-rose-500/30'
+                          : 'border-border focus:border-[#1a7c78] focus:ring-[#1a7c78]/25'
+                      }`}
+                    />
+                    {customRateInput && (
+                      <button
+                        type="button"
+                        aria-label={t('yandex.custom_rate_reset')}
+                        onClick={() => {
+                          setCustomRateInput('');
+                          setRateError('');
+                        }}
+                        className="absolute right-1.5 min-h-[36px] min-w-[36px] rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  {rateError && (
+                    <p role="alert" className="text-[11px] font-bold text-rose-600">
+                      {rateError}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -1549,7 +1632,7 @@ export default function YandexHomePage() {
 
               {/* Step 4: Sticky Primary CTA always pinned above fold */}
               <div className="sticky -bottom-4 md:-bottom-5 -mx-4 md:-mx-5 px-4 md:px-5 pt-2.5 pb-4 md:pb-5 bg-card/98 backdrop-blur-xl border-t border-border/60 space-y-1.5">
-                {orderMode === 'brigada' && (
+                {orderMode === 'brigada' ? (
                   <div className="flex items-center justify-between text-[11px] font-bold tabular-nums px-1">
                     <span className="text-muted-foreground">
                       {t('yandex.brigade_total_breakdown', {
@@ -1561,6 +1644,16 @@ export default function YandexHomePage() {
                       {formatSom(estimatedTotalPrice, i18n.language)}
                     </span>
                   </div>
+                ) : (
+                  parsedCustomRate.ok &&
+                  parsedCustomRate.value !== null && (
+                    <div className="flex items-center justify-between text-[11px] font-bold tabular-nums px-1">
+                      <span className="text-muted-foreground">{t('yandex.total_rate_label')}</span>
+                      <span className="text-foreground font-extrabold">
+                        {formatSom(estimatedTotalPrice, i18n.language)}
+                      </span>
+                    </div>
+                  )
                 )}
                 <button
                   type="button"

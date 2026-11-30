@@ -1456,6 +1456,7 @@ export const api = {
       orderMode?: OrderMode;
       workerCount?: number;
       brigadeId?: string;
+      customRateSom?: number;
     }) {
       return apiRequest<{ order: YandexOrder; dispatch: unknown }>('/orders', {
         method: 'POST',

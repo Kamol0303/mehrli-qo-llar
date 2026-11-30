@@ -30,7 +30,13 @@ import {
   filterWorkersForExport,
   normalizeExportLang,
 } from './workersExcelExport';
-import { validateOtherServiceNote } from './orderValidation';
+import {
+  MAX_ORDER_RATE_SOM,
+  MIN_ORDER_RATE_SOM,
+  getDefaultTariffRateSom,
+  validateCustomOrderRate,
+  validateOtherServiceNote,
+} from './orderValidation';
 import {
   canTransitionOrder,
   isOrderState,
@@ -753,6 +759,14 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
     }
     const note = noteValidation.note;
 
+    const customRateValidation = validateCustomOrderRate(req.body?.customRateSom);
+    if ('code' in customRateValidation) {
+      return res.status(400).json({
+        code: customRateValidation.code,
+        message: customRateValidation.message,
+      });
+    }
+
     // Prevent spam: only 1 active searching/in-progress order per employer at a time unless previous is closed
     const existingActive = sqlite
       .prepare(
@@ -806,7 +820,11 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
     const tariffRow = sqlite
       .prepare('SELECT rate_som FROM tarif_stavkalari WHERE service_type = ? AND duration_type = ?')
       .get(serviceType, durationType) as { rate_som?: number } | undefined;
-    const unitRate = Number(tariffRow?.rate_som ?? 50000);
+    const baseTariffRate = Math.max(
+      MIN_ORDER_RATE_SOM,
+      Number(tariffRow?.rate_som ?? getDefaultTariffRateSom(serviceType, durationType)),
+    );
+    const unitRate = customRateValidation.customRateSom ?? baseTariffRate;
     const recommendedRate = computeOrderTotalRate(unitRate, orderMode, workerCount);
     const settings = getMatchingSettings(sqlite);
 
@@ -2540,10 +2558,15 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
       !(YANDEX_SERVICE_TYPES as readonly string[]).includes(serviceType) ||
       !(YANDEX_DURATION_TYPES as readonly string[]).includes(durationType) ||
       !Number.isFinite(rateSom) ||
-      rateSom < 5000 ||
-      rateSom > 50_000_000
+      rateSom > MAX_ORDER_RATE_SOM
     ) {
       return res.status(400).json({ message: 'Stavka qiymati noto‘g‘ri' });
+    }
+    if (rateSom < MIN_ORDER_RATE_SOM) {
+      return res.status(400).json({
+        code: 'TARIFF_TOO_LOW',
+        message: 'Eng kam stavka 50 000 so‘m bo‘lishi kerak',
+      });
     }
 
     const existing = sqlite

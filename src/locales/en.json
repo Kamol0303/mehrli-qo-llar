@@ -1706,7 +1706,15 @@
     "brigade_total_breakdown": "{{count}} workers × {{unit}}",
     "brigade_searching_title": "Searching for a brigade ({{count}} workers)",
     "brigade_leader_label": "Leader: {{name}}",
-    "brigade_completed_jobs": "{{count}} jobs"
+    "brigade_completed_jobs": "{{count}} jobs",
+    "min_wage_hint": "Daily market rate: 150–200k UZS/day (÷25.3) · min. 50,000 UZS",
+    "custom_rate_label": "Custom price (optional, UZS)",
+    "custom_rate_placeholder": "e.g. 75,000 (min. 50,000)",
+    "custom_rate_min_error": "Custom price must be at least 50,000 UZS",
+    "custom_rate_invalid_error": "Enter a valid amount (min. 50,000 UZS)",
+    "custom_rate_too_high_error": "Amount cannot exceed 50,000,000 UZS",
+    "custom_rate_reset": "Use recommended tariff",
+    "total_rate_label": "Offered rate"
   },
   "drawer": {
     "menu": "Menu",

@@ -9,29 +9,29 @@ export interface MigrationDef {
 
 const DEFAULT_RATES: Array<{ serviceType: string; durationType: string; rateSom: number }> = [
   // hourly / half_day / full_day across 6 Yandex-mapped services
-  { serviceType: 'childcare', durationType: 'hourly', rateSom: 45000 },
-  { serviceType: 'childcare', durationType: 'half_day', rateSom: 160000 },
-  { serviceType: 'childcare', durationType: 'full_day', rateSom: 280000 },
+  { serviceType: 'childcare', durationType: 'hourly', rateSom: 50000 },
+  { serviceType: 'childcare', durationType: 'half_day', rateSom: 90000 },
+  { serviceType: 'childcare', durationType: 'full_day', rateSom: 150000 },
 
   { serviceType: 'house_cleaning', durationType: 'hourly', rateSom: 50000 },
-  { serviceType: 'house_cleaning', durationType: 'half_day', rateSom: 180000 },
-  { serviceType: 'house_cleaning', durationType: 'full_day', rateSom: 320000 },
+  { serviceType: 'house_cleaning', durationType: 'half_day', rateSom: 100000 },
+  { serviceType: 'house_cleaning', durationType: 'full_day', rateSom: 170000 },
 
   { serviceType: 'hotel_cleaning', durationType: 'hourly', rateSom: 55000 },
-  { serviceType: 'hotel_cleaning', durationType: 'half_day', rateSom: 200000 },
-  { serviceType: 'hotel_cleaning', durationType: 'full_day', rateSom: 350000 },
+  { serviceType: 'hotel_cleaning', durationType: 'half_day', rateSom: 115000 },
+  { serviceType: 'hotel_cleaning', durationType: 'full_day', rateSom: 190000 },
 
   { serviceType: 'postpartum_care', durationType: 'hourly', rateSom: 60000 },
-  { serviceType: 'postpartum_care', durationType: 'half_day', rateSom: 220000 },
-  { serviceType: 'postpartum_care', durationType: 'full_day', rateSom: 380000 },
+  { serviceType: 'postpartum_care', durationType: 'half_day', rateSom: 120000 },
+  { serviceType: 'postpartum_care', durationType: 'full_day', rateSom: 200000 },
 
   { serviceType: 'elder_care', durationType: 'hourly', rateSom: 50000 },
-  { serviceType: 'elder_care', durationType: 'half_day', rateSom: 180000 },
-  { serviceType: 'elder_care', durationType: 'full_day', rateSom: 310000 },
+  { serviceType: 'elder_care', durationType: 'half_day', rateSom: 110000 },
+  { serviceType: 'elder_care', durationType: 'full_day', rateSom: 180000 },
 
-  { serviceType: 'other', durationType: 'hourly', rateSom: 45000 },
-  { serviceType: 'other', durationType: 'half_day', rateSom: 160000 },
-  { serviceType: 'other', durationType: 'full_day', rateSom: 270000 },
+  { serviceType: 'other', durationType: 'hourly', rateSom: 50000 },
+  { serviceType: 'other', durationType: 'half_day', rateSom: 90000 },
+  { serviceType: 'other', durationType: 'full_day', rateSom: 150000 },
 ];
 
 export const MIGRATIONS: MigrationDef[] = [
@@ -456,6 +456,41 @@ export const MIGRATIONS: MigrationDef[] = [
         DROP TABLE IF EXISTS ai_assistant_logs;
         DROP TABLE IF EXISTS ai_kyc_ocr_results;
       `);
+    },
+  },
+  {
+    version: 5,
+    name: '005_min_wage_floor_50k',
+    up: (sqlite: DatabaseSync) => {
+      const now = new Date().toISOString();
+      sqlite
+        .prepare(
+          `UPDATE tarif_stavkalari
+           SET rate_som = 50000, updated_by = 'system', updated_at = ?
+           WHERE rate_som < 50000`,
+        )
+        .run(now);
+    },
+    down: () => {
+      // Floor adjustment is safe and non-destructive to preserve
+    },
+  },
+  {
+    version: 6,
+    name: '006_samarkand_daily_market_tariffs',
+    up: (sqlite: DatabaseSync) => {
+      const now = new Date().toISOString();
+      const stmt = sqlite.prepare(`
+        UPDATE tarif_stavkalari
+        SET rate_som = ?, updated_at = ?
+        WHERE service_type = ? AND duration_type = ? AND updated_by = 'system'
+      `);
+      for (const r of DEFAULT_RATES) {
+        stmt.run(r.rateSom, now, r.serviceType, r.durationType);
+      }
+    },
+    down: () => {
+      // Non-destructive tariff calibration
     },
   },
 ];
