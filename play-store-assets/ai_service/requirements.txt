@@ -1,0 +1,11 @@
+numpy<2.0
+pandas
+scikit-learn
+xgboost
+prophet
+torch
+pytesseract
+pillow
+fastapi
+uvicorn[standard]
+llama-cpp-python

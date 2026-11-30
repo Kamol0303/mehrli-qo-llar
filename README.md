@@ -364,7 +364,7 @@ graph TB
 │       └── local_llama.py          # Local LLaMA (llama-cpp-python) 24/7 DB-grounded fallback assistant
 ├── src/
 │   ├── pages/                      # GovernmentPortalHomePage, YandexHomePage, OnboardingFlow, VerificationPage, ChatPage
-│   │   ├── drawer/                 # OrdersHistory, WorkerEarnings, Safety, TrustedContacts, OrgSubscription, Payments
+│   │   ├── drawer/                 # OrdersHistoryPage, WorkerEarningsPage, SafetyPage, TrustedContactsPage, OrgSubscriptionPage, PaymentMethodsPage
 │   │   └── super-admin/            # 16 web-only Super Admin modules (AiHubPage, BrigadesPage, WorkersPage, etc.)
 │   ├── components/                 # ChatAssistant, map, verification, profile, admin components
 │   ├── constants/                  # districts.ts, locations.ts, yandexServices.ts, categories.ts
