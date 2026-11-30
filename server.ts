@@ -3805,7 +3805,7 @@ async function startServer() {
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: process.env.DISABLE_HMR !== 'true',
+        hmr: process.env.DISABLE_HMR !== 'true' && !process.env.GOOGLE_RUNTIME,
       },
       appType: 'spa',
     });
@@ -3814,10 +3814,12 @@ async function startServer() {
 
   app.listen(port, '0.0.0.0', () => {
     console.log(`Mehrli qo'llar server listening on http://0.0.0.0:${port}`);
-    // Pre-warm Python AI/ML FastAPI microservice in the background (loopback 127.0.0.1:8001)
-    void aiBridge.ensureRunning().catch((err) => {
-      console.warn('[AI Service] Startup warm-up deferred:', err instanceof Error ? err.message : String(err));
-    });
+    // Pre-warm Python AI/ML FastAPI microservice only when local Python AI runtime is installed
+    if (aiBridge.hasPythonRuntime()) {
+      void aiBridge.ensureRunning().catch((err) => {
+        console.warn('[AI Service] Startup warm-up deferred:', err instanceof Error ? err.message : String(err));
+      });
+    }
   });
 }
 

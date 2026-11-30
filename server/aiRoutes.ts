@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { Request, Response, Router } from 'express';
 import type { AppDatabase, UserRole } from './db';
 import { aiBridge } from './aiBridge';
+import {
+  GeminiConfigError,
+  generateGeminiAssistantReply,
+  hasGeminiApiKey,
+} from './geminiAssistant';
 
 export interface AiRouteContext {
   db: AppDatabase;
@@ -435,13 +441,13 @@ export function attachAiRoutes(router: Router, ctx: AiRouteContext): void {
     });
   });
 
-  // 7. Real 24/7 Local LLaMA Assistant Chat (Rate-limited, multilingual uz/ru/en, DB-grounded)
+  // 7. 24/7 AI Assistant Chat (Gemini API primary, local LLaMA fallback when local GGUF runtime exists)
   router.post('/ai/assistant/chat', async (req, res) => {
     const auth = getAuth(req);
     const rateKey = auth?.userId || req.ip || 'anon';
     if (!checkChatRate(rateKey)) {
       return res.status(429).json({
-        message: 'Local LLaMA yordamchiga juda ko‘p so‘rov yuborildi. Biroz kuting.',
+        message: 'AI Yordamchiga juda ko‘p so‘rov yuborildi. Biroz kuting.',
       });
     }
 
@@ -469,13 +475,36 @@ export function attachAiRoutes(router: Router, ctx: AiRouteContext): void {
       : undefined;
 
     try {
-      const result = await aiBridge.chatAssistant({
-        message,
-        lang,
-        history,
-        user_id: auth?.userId ?? null,
-        db_path: db.dbPath,
-      });
+      const localModelPath =
+        process.env.LLAMA_MODEL_PATH?.trim() || '/opt/ai-models/Llama-3.2-1B-Instruct-Q4_K_M.gguf';
+      const hasLocalLlama =
+        existsSync(localModelPath) &&
+        (Boolean(process.env.AI_PYTHON_BIN?.trim() && existsSync(process.env.AI_PYTHON_BIN.trim())) ||
+          existsSync('/opt/ai-venv/bin/python'));
+
+      const useGemini = hasGeminiApiKey() && (process.env.PREFER_LOCAL_LLAMA !== '1' || !hasLocalLlama);
+
+      const result = useGemini
+        ? await generateGeminiAssistantReply({
+            message,
+            lang,
+            history,
+            db,
+          })
+        : hasLocalLlama
+          ? await aiBridge.chatAssistant({
+              message,
+              lang,
+              history,
+              user_id: auth?.userId ?? null,
+              db_path: db.dbPath,
+            })
+          : await generateGeminiAssistantReply({
+              message,
+              lang,
+              history,
+              db,
+            });
 
       const usage = (result.usage ?? {}) as Record<string, unknown>;
       const totalTokens = Number(usage.total_tokens || 0);
@@ -496,7 +525,7 @@ export function attachAiRoutes(router: Router, ctx: AiRouteContext): void {
             lang,
             message.slice(0, 500),
             String(result.reply || '').slice(0, 2000),
-            String(result.model || 'local-llama'),
+            String(result.model || 'gemini-4-hydrogen'),
             latencyMs,
             totalTokens,
             new Date().toISOString(),
@@ -507,8 +536,9 @@ export function attachAiRoutes(router: Router, ctx: AiRouteContext): void {
 
       res.json(result);
     } catch (err) {
-      res.status(503).json({
-        message: err instanceof Error ? err.message : 'Local LLaMA xizmati vaqtincha band',
+      const status = err instanceof GeminiConfigError ? err.statusCode : 503;
+      res.status(status).json({
+        message: err instanceof Error ? err.message : 'AI Yordamchi xizmati vaqtincha band',
       });
     }
   });

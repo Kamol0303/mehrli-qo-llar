@@ -77,6 +77,12 @@ class PythonAiBridge {
     }
   }
 
+  hasPythonRuntime(): boolean {
+    const envBin = process.env.AI_PYTHON_BIN?.trim();
+    if (envBin && existsSync(envBin)) return true;
+    return existsSync('/opt/ai-venv/bin/python');
+  }
+
   async ensureRunning(): Promise<void> {
     if (await this.isAlive()) return;
     if (this.startPromise) return this.startPromise;

@@ -2,8 +2,6 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
-  Sparkles,
-  Bot,
   User,
   Loader2,
   Maximize2,
@@ -13,8 +11,9 @@ import {
   Users,
   AlertTriangle,
   Send,
-  Cpu,
+  MessageCircleHeart,
 } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import ReactMarkdown from 'react-markdown';
 import { useTranslation } from 'react-i18next';
@@ -23,10 +22,70 @@ import { api } from '../lib/api';
 interface ChatMsg {
   role: 'user' | 'assistant';
   content: string;
-  meta?: { model?: string; latencyMs?: number };
+  meta?: { latencyMs?: number };
 }
 
 type LangCode = 'uz' | 'ru' | 'en';
+
+const ASSISTANT_COPY: Record<
+  LangCode,
+  {
+    name: string;
+    fabLabel: string;
+    subtitle: string;
+    welcome: (name: string) => string;
+    busy: string;
+    thinking: string;
+    placeholder: string;
+    ariaOpen: string;
+    ariaExpand: string;
+    ariaClose: string;
+    ariaSend: string;
+  }
+> = {
+  uz: {
+    name: 'Mehrli Yordamchi',
+    fabLabel: 'Yordamchi',
+    subtitle: '24/7 aqlli yordamchi',
+    welcome: (name) =>
+      `Assalomu alaykum${name ? `, **${name}**` : ''}! Men **Mehrli Qo‘llar**ning 24/7 aqlli yordamchisiman. Buyurtmalar, 15–20 kishilik brigadalar, tariflar, KYC va xavfsizlik bo‘yicha savol bering.`,
+    busy: 'Yordamchi hozir band. Bir necha soniyadan so‘ng qayta urinib ko‘ring.',
+    thinking: 'Javob tayyorlanmoqda...',
+    placeholder: 'Savolingizni yozing...',
+    ariaOpen: 'Mehrli Yordamchi chatini ochish',
+    ariaExpand: 'Oynani kattalashtirish',
+    ariaClose: 'Yopish',
+    ariaSend: 'Xabar yuborish',
+  },
+  ru: {
+    name: 'Помощник Mehrli',
+    fabLabel: 'Помощник',
+    subtitle: 'Умный помощник 24/7',
+    welcome: (name) =>
+      `Здравствуйте${name ? `, **${name}**` : ''}! Я круглосуточный умный помощник **Mehrli Qo‘llar**. Задайте вопрос о заказах, бригадах, тарифах, KYC или безопасности.`,
+    busy: 'Помощник временно занят. Попробуйте через пару секунд.',
+    thinking: 'Готовим ответ...',
+    placeholder: 'Напишите ваш вопрос...',
+    ariaOpen: 'Открыть чат Помощника Mehrli',
+    ariaExpand: 'Развернуть окно',
+    ariaClose: 'Закрыть',
+    ariaSend: 'Отправить сообщение',
+  },
+  en: {
+    name: 'Mehrli Assistant',
+    fabLabel: 'Assistant',
+    subtitle: '24/7 smart assistant',
+    welcome: (name) =>
+      `Hello${name ? `, **${name}**` : ''}! I am the 24/7 smart assistant for **Mehrli Qo‘llar**. Ask about orders, 15–20 worker brigades, tariffs, KYC verification, or safety.`,
+    busy: 'Assistant is busy right now. Please retry in a few seconds.',
+    thinking: 'Preparing your answer...',
+    placeholder: 'Ask a question...',
+    ariaOpen: 'Open Mehrli Assistant chat',
+    ariaExpand: 'Toggle expand',
+    ariaClose: 'Close',
+    ariaSend: 'Send message',
+  },
+};
 
 const QUICK_PROMPTS: Record<
   LangCode,
@@ -52,35 +111,50 @@ const QUICK_PROMPTS: Record<
   ],
 };
 
-const WELCOME_TEXT: Record<LangCode, (name: string) => string> = {
-  uz: (name) =>
-    `Assalomu alaykum${name ? `, **${name}**` : ''}! Men **Mehrli Qo‘llar** 24/7 **Local LLaMA** AI yordamchisiman. Buyurtmalar, 15–20 kishilik brigadalar, tariflar, KYC va xavfsizlik bo‘yicha savol bering.`,
-  ru: (name) =>
-    `Здравствуйте${name ? `, **${name}**` : ''}! Я круглосуточный **Local LLaMA** AI-помощник **Mehrli Qo‘llar**. Задайте вопрос о заказах, бригадах, тарифах, KYC или безопасности.`,
-  en: (name) =>
-    `Hello${name ? `, **${name}**` : ''}! I am the 24/7 **Local LLaMA** assistant for **Mehrli Qo‘llar**. Ask about orders, 15–20 worker brigades, tariffs, KYC verification, or safety.`,
-};
+function BrandLogoAvatar({ alt, sizeClass = 'h-7 w-7' }: { alt: string; sizeClass?: string }) {
+  const [imgError, setImgError] = useState(false);
+
+  if (imgError) {
+    return (
+      <div className={`flex ${sizeClass} items-center justify-center rounded-xl bg-[#1a7c78] text-white`}>
+        <MessageCircleHeart className="h-4 w-4 text-[#c6a15b]" />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src="/assets/brand/logo.png"
+      alt={alt}
+      referrerPolicy="no-referrer"
+      onError={() => setImgError(true)}
+      className={`${sizeClass} object-contain`}
+    />
+  );
+}
 
 export default function ChatAssistant() {
   const { i18n } = useTranslation();
+  const { pathname } = useLocation();
+  const isHomeMap = pathname === '/';
   const rawLang = (i18n.language || 'uz').slice(0, 2).toLowerCase();
   const lang: LangCode = rawLang === 'ru' || rawLang === 'en' ? rawLang : 'uz';
+  const copy = ASSISTANT_COPY[lang];
   const { profile } = useAuth();
 
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [messages, setMessages] = useState<ChatMsg[]>(() => [
-    { role: 'assistant', content: WELCOME_TEXT[lang](profile?.fullName || '') },
+    { role: 'assistant', content: ASSISTANT_COPY[lang].welcome(profile?.fullName || '') },
   ]);
   const [loading, setLoading] = useState(false);
   const [inputMessage, setInputMessage] = useState('');
-  const [activeModel, setActiveModel] = useState<string>('Llama-3.2-1B-Instruct (Local)');
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMessages((prev) => {
       if (prev.length === 1 && prev[0].role === 'assistant') {
-        return [{ role: 'assistant', content: WELCOME_TEXT[lang](profile?.fullName || '') }];
+        return [{ role: 'assistant', content: ASSISTANT_COPY[lang].welcome(profile?.fullName || '') }];
       }
       return prev;
     });
@@ -110,28 +184,19 @@ export default function ChatAssistant() {
         lang,
         history: historyForApi,
       });
-      if (res.model) setActiveModel(res.model);
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
           content: res.reply,
           meta: {
-            model: res.model,
             latencyMs: Math.round(res.latency_ms),
           },
         },
       ]);
     } catch (err) {
-      const errMsg =
-        err instanceof Error && err.message
-          ? err.message
-          : lang === 'ru'
-            ? 'Локальная модель LLaMA временно занята. Попробуйте через пару секунд.'
-            : lang === 'en'
-              ? 'Local LLaMA is busy right now. Please retry in a few seconds.'
-              : 'Local LLaMA modeli hozir band. Bir necha soniyadan so‘ng qayta urinib ko‘ring.';
-      setMessages((prev) => [...prev, { role: 'assistant', content: `⚠️ ${errMsg}` }]);
+      const errMsg = err instanceof Error && err.message ? err.message : copy.busy;
+      setMessages((prev) => [...prev, { role: 'assistant', content: errMsg }]);
     } finally {
       setLoading(false);
     }
@@ -145,13 +210,13 @@ export default function ChatAssistant() {
   const renderIcon = (kind: 'order' | 'brigade' | 'kyc' | 'sos') => {
     switch (kind) {
       case 'order':
-        return <Briefcase size={14} className="text-[#1a7c78]" />;
+        return <Briefcase size={14} className="text-[#1a7c78] shrink-0" />;
       case 'brigade':
-        return <Users size={14} className="text-[#c6a15b]" />;
+        return <Users size={14} className="text-[#c6a15b] shrink-0" />;
       case 'kyc':
-        return <ShieldCheck size={14} className="text-emerald-400" />;
+        return <ShieldCheck size={14} className="text-emerald-400 shrink-0" />;
       case 'sos':
-        return <AlertTriangle size={14} className="text-rose-400" />;
+        return <AlertTriangle size={14} className="text-rose-400 shrink-0" />;
     }
   };
 
@@ -162,17 +227,31 @@ export default function ChatAssistant() {
       <motion.button
         type="button"
         data-testid="local-llama-fab"
-        whileHover={{ scale: 1.06 }}
-        whileTap={{ scale: 0.94 }}
+        whileHover={{ scale: 1.04 }}
+        whileTap={{ scale: 0.96 }}
         onClick={() => setIsOpen((v) => !v)}
-        aria-label="Local LLaMA AI Assistant"
-        className="fixed bottom-5 right-5 z-[90] flex h-14 w-14 items-center justify-center rounded-2xl bg-[#102833] text-white shadow-2xl ring-2 ring-[#c6a15b]/70 hover:bg-[#1a7c78] transition-colors"
+        aria-label={isOpen ? copy.ariaClose : copy.ariaOpen}
+        aria-expanded={isOpen}
+        className={`fixed right-4 md:right-5 md:top-auto md:bottom-5 z-[620] flex min-h-[52px] items-center justify-center rounded-2xl bg-[#102833] text-white shadow-2xl ring-2 ring-[#c6a15b]/75 hover:bg-[#143544] transition-colors ${
+          isHomeMap ? 'top-[74px]' : 'bottom-5'
+        } ${
+          isOpen ? 'w-[52px] p-0' : 'gap-2.5 pl-2 pr-3.5 py-1.5'
+        }`}
       >
-        {isOpen ? <X size={24} /> : <Sparkles size={24} className="text-[#c6a15b]" />}
-        {!isOpen && (
-          <span className="absolute -top-2 -right-2 rounded-lg bg-[#1a7c78] px-1.5 py-0.5 text-[9px] font-black tracking-wider text-white shadow">
-            LLaMA
-          </span>
+        {isOpen ? (
+          <X size={22} />
+        ) : (
+          <>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-sm">
+              <BrandLogoAvatar alt="Mehrli Qo‘llar" sizeClass="h-full w-full" />
+            </span>
+            <span className="hidden sm:inline text-xs font-extrabold tracking-tight text-white whitespace-nowrap">
+              {copy.name}
+            </span>
+            <span className="sm:hidden text-xs font-extrabold tracking-tight text-white whitespace-nowrap">
+              {copy.fabLabel}
+            </span>
+          </>
         )}
       </motion.button>
 
@@ -183,38 +262,42 @@ export default function ChatAssistant() {
             initial={{ opacity: 0, y: 18, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.96 }}
-            className={`fixed bottom-22 right-4 sm:right-5 z-[95] flex flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#0f222c] text-slate-100 shadow-2xl transition-all duration-200 ${
+            transition={{ duration: 0.18 }}
+            className={`fixed right-4 md:right-5 md:top-auto md:bottom-22 z-[700] flex flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#0f222c] text-slate-100 shadow-2xl transition-all duration-200 ${
+              isHomeMap ? 'top-[136px]' : 'bottom-22'
+            } ${
               isExpanded
-                ? 'w-[calc(100vw-2rem)] sm:w-[540px] h-[min(78vh,680px)]'
-                : 'w-[calc(100vw-2rem)] sm:w-[390px] h-[min(74vh,560px)]'
+                ? 'w-[calc(100vw-2rem)] md:w-[540px] h-[min(calc(100dvh-156px),680px)] md:h-[min(78vh,680px)]'
+                : 'w-[calc(100vw-2rem)] md:w-[390px] h-[min(calc(100dvh-156px),540px)] md:h-[min(74vh,560px)]'
             }`}
           >
             {/* Header */}
             <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#102833] px-4 py-3.5 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1a7c78]/30 border border-[#c6a15b]/40">
-                  <Bot size={20} className="text-[#c6a15b]" />
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-1 border border-[#c6a15b]/60 shadow-sm">
+                  <BrandLogoAvatar alt={copy.name} sizeClass="h-full w-full" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-black text-white truncate">Local LLaMA 24/7</h3>
-                  <div className="flex items-center gap-1.5 text-[10px] text-emerald-300 font-semibold truncate">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                    <span className="truncate">{activeModel}</span>
-                  </div>
+                  <h3 className="text-sm font-black text-white truncate">
+                    {lang === 'ru' ? 'AI Помощник' : lang === 'en' ? 'AI Assistant' : 'AI Yordamchi'}
+                  </h3>
+                  <p className="text-[11px] text-[#c6a15b] font-semibold truncate">{copy.subtitle}</p>
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsExpanded((v) => !v)}
-                  className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
+                  aria-label={copy.ariaExpand}
+                  className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"
                 >
                   {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
+                  aria-label={copy.ariaClose}
+                  className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"
                 >
                   <X size={16} />
                 </button>
@@ -229,13 +312,17 @@ export default function ChatAssistant() {
                   className={`flex items-start gap-2.5 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}
                 >
                   <div
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border overflow-hidden ${
                       msg.role === 'assistant'
-                        ? 'bg-[#1a7c78]/25 border-[#1a7c78]/40 text-[#c6a15b]'
+                        ? 'bg-white p-0.5 border-[#c6a15b]/50'
                         : 'bg-slate-700/60 border-slate-500/40 text-white'
                     }`}
                   >
-                    {msg.role === 'assistant' ? <Bot size={14} /> : <User size={14} />}
+                    {msg.role === 'assistant' ? (
+                      <BrandLogoAvatar alt={copy.name} sizeClass="h-full w-full" />
+                    ) : (
+                      <User size={14} />
+                    )}
                   </div>
                   <div
                     className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
@@ -248,11 +335,8 @@ export default function ChatAssistant() {
                       <ReactMarkdown>{msg.content}</ReactMarkdown>
                     </div>
                     {msg.meta?.latencyMs ? (
-                      <div className="mt-1.5 flex items-center gap-1 text-[9px] text-slate-400 font-mono">
-                        <Cpu size={10} />
-                        <span>
-                          {msg.meta.model || 'Local LLaMA'} • {(msg.meta.latencyMs / 1000).toFixed(1)}s
-                        </span>
+                      <div className="mt-1.5 text-[10px] text-slate-400 tabular-nums">
+                        {copy.name} · {(msg.meta.latencyMs / 1000).toFixed(1)}s
                       </div>
                     ) : null}
                   </div>
@@ -261,18 +345,12 @@ export default function ChatAssistant() {
 
               {loading && (
                 <div className="flex items-start gap-2.5">
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#1a7c78]/25 border border-[#1a7c78]/40 text-[#c6a15b]">
-                    <Bot size={14} />
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white p-0.5 border border-[#c6a15b]/50 overflow-hidden">
+                    <BrandLogoAvatar alt={copy.name} sizeClass="h-full w-full" />
                   </div>
                   <div className="rounded-2xl rounded-tl-none bg-slate-800/90 border border-white/10 px-3.5 py-2.5 flex items-center gap-2 text-xs text-slate-300">
                     <Loader2 size={14} className="animate-spin text-[#c6a15b]" />
-                    <span>
-                      {lang === 'ru'
-                        ? 'Local LLaMA формирует ответ...'
-                        : lang === 'en'
-                          ? 'Local LLaMA is generating a reply...'
-                          : 'Local LLaMA javob tayyorlamoqda...'}
-                    </span>
+                    <span>{copy.thinking}</span>
                   </div>
                 </div>
               )}
@@ -301,21 +379,16 @@ export default function ChatAssistant() {
                   data-testid="local-llama-input"
                   value={inputMessage}
                   onChange={(e) => setInputMessage(e.target.value)}
-                  placeholder={
-                    lang === 'ru'
-                      ? 'Напишите вопрос Local LLaMA...'
-                      : lang === 'en'
-                        ? 'Ask Local LLaMA anything...'
-                        : 'Local LLaMA ga savolingizni yozing...'
-                  }
+                  placeholder={copy.placeholder}
                   disabled={loading}
-                  className="w-full rounded-xl border border-white/15 bg-slate-900/90 py-2.5 pl-3.5 pr-11 text-xs text-white placeholder:text-slate-400 outline-none focus:border-[#c6a15b]"
+                  className="w-full min-h-[42px] rounded-xl border border-white/15 bg-slate-900/90 py-2.5 pl-3.5 pr-11 text-xs text-white placeholder:text-slate-400 outline-none focus:border-[#c6a15b]"
                 />
                 <button
                   type="submit"
                   data-testid="local-llama-send"
+                  aria-label={copy.ariaSend}
                   disabled={loading || !inputMessage.trim()}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-[#1a7c78] p-2 text-white hover:bg-[#156562] disabled:opacity-40"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg bg-[#1a7c78] text-white hover:bg-[#156562] disabled:opacity-40"
                 >
                   <Send size={14} />
                 </button>
