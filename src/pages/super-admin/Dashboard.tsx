@@ -5,6 +5,8 @@ import {
   Briefcase,
   CheckCircle,
   Clock,
+  FileSpreadsheet,
+  Loader2,
   Pencil,
   RefreshCw,
   Search,
@@ -60,6 +62,7 @@ export default function SuperAdminDashboard() {
   const [userRoleFilter, setUserRoleFilter] = useState<'all' | 'worker' | 'employer'>('all');
   const [editingUser, setEditingUser] = useState<EditableAdminUser | null>(null);
   const [creatingPerson, setCreatingPerson] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
   const [userBusyId, setUserBusyId] = useState<string | null>(null);
 
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -69,6 +72,29 @@ export default function SuperAdminDashboard() {
     window.setTimeout(() => {
       setFeedback((prev) => (prev?.message === message ? null : prev));
     }, 4000);
+  };
+
+  const handleExportWorkersExcel = async () => {
+    setExportingExcel(true);
+    try {
+      const { blob, filename, count } = await api.adminYandex.exportWorkersExcel({
+        search: userSearch.trim() || undefined,
+        lang: i18n.language,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showFeedback('success', t('super_admin.export_workers_success', { count: count || workers.length }));
+    } catch (err) {
+      showFeedback('error', err instanceof Error ? err.message : t('super_admin.download_error'));
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   const loadData = async () => {
@@ -512,6 +538,19 @@ export default function SuperAdminDashboard() {
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 {t('super_admin.add_person')}
+              </button>
+              <button
+                type="button"
+                disabled={exportingExcel || loading || workers.length === 0}
+                onClick={() => void handleExportWorkersExcel()}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
+              >
+                {exportingExcel ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                )}
+                {exportingExcel ? t('super_admin.exporting_excel') : t('super_admin.export_workers_excel')}
               </button>
               <select
                 aria-label={t('super_admin.role_label')}

@@ -1921,7 +1921,10 @@
     "optgroup_workers": "Отдельные работники",
     "total_brigades": "Всего бригад",
     "active_brigades": "Активные бригады",
-    "total_brigade_members": "Всего работников в бригадах"
+    "total_brigade_members": "Всего работников в бригадах",
+    "export_workers_excel": "Скачать Excel",
+    "exporting_excel": "Подготовка Excel...",
+    "export_workers_success": "Выгружено {{count}} работников в Excel (.xlsx)"
   },
   "core_indicators": {
     "title": "Основные индикаторы",

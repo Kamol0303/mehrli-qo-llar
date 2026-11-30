@@ -1921,7 +1921,10 @@
     "optgroup_workers": "Individual workers",
     "total_brigades": "Total brigades",
     "active_brigades": "Active brigades",
-    "total_brigade_members": "Total brigade members"
+    "total_brigade_members": "Total brigade members",
+    "export_workers_excel": "Export Excel",
+    "exporting_excel": "Preparing Excel...",
+    "export_workers_success": "Exported {{count}} workers to Excel (.xlsx)"
   },
   "core_indicators": {
     "title": "Core Indicators",

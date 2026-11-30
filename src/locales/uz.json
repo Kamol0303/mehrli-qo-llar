@@ -1921,7 +1921,10 @@
     "optgroup_workers": "Yakka ishchilar",
     "total_brigades": "Jami brigadalar",
     "active_brigades": "Faol brigadalar",
-    "total_brigade_members": "Jami brigada ishchilari"
+    "total_brigade_members": "Jami brigada ishchilari",
+    "export_workers_excel": "Excel yuklash",
+    "exporting_excel": "Excel tayyorlanmoqda...",
+    "export_workers_success": "{{count}} ta ishchi Excel (.xlsx) fayliga yuklab olindi"
   },
   "core_indicators": {
     "title": "Asosiy indikatorlar",

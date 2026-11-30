@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Ban, CheckCircle, Loader2, Pencil, RefreshCw, Search, ShieldCheck, Star, Trash2, UserPlus, Users } from 'lucide-react';
+import { Ban, CheckCircle, FileSpreadsheet, Loader2, Pencil, RefreshCw, Search, ShieldCheck, Star, Trash2, UserPlus, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../../components/DashboardLayout';
 import AdminUserEditModal, { type EditableAdminUser } from '../../components/admin/AdminUserEditModal';
@@ -18,6 +18,7 @@ export default function SuperAdminWorkersPage() {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<EditableAdminUser | null>(null);
   const [creating, setCreating] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const load = async () => {
@@ -73,6 +74,36 @@ export default function SuperAdminWorkersPage() {
     }
   };
 
+  const handleExportExcel = async () => {
+    setExportingExcel(true);
+    setNotice(null);
+    try {
+      const { blob, filename, count } = await api.adminYandex.exportWorkersExcel({
+        search: search.trim() || undefined,
+        lang: i18n.language,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNotice({
+        type: 'success',
+        text: t('super_admin.export_workers_success', { count: count || filteredWorkers.length }),
+      });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : t('super_admin.download_error'),
+      });
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   return (
     <DashboardLayout title={t('super_admin.nav_workers')}>
       <div className="space-y-6">
@@ -105,6 +136,19 @@ export default function SuperAdminWorkersPage() {
             >
               <UserPlus className="h-3.5 w-3.5" />
               {t('super_admin.add_person')}
+            </button>
+            <button
+              type="button"
+              disabled={exportingExcel || loading || filteredWorkers.length === 0}
+              onClick={() => void handleExportExcel()}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-emerald-700 px-4 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
+            >
+              {exportingExcel ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+              )}
+              {exportingExcel ? t('super_admin.exporting_excel') : t('super_admin.export_workers_excel')}
             </button>
             <button
               type="button"

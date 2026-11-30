@@ -1393,6 +1393,38 @@ export const api = {
         }>;
       }>('/admin/workers');
     },
+    async exportWorkersExcel(params?: { search?: string; lang?: string }) {
+      const query = stringifyParams({
+        search: params?.search?.trim() || undefined,
+        lang: params?.lang || undefined,
+      });
+      const token = getAccessToken();
+      const res = await fetch(`${API_BASE}/admin/workers/export${toQuery(query)}`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      if (!res.ok) {
+        const raw = await res.text();
+        let message = raw.trim() || `Export ${res.status}`;
+        try {
+          const body = JSON.parse(raw) as { message?: unknown };
+          if (body?.message) message = Array.isArray(body.message) ? body.message.join(', ') : String(body.message);
+        } catch {
+          /* plain-text error body */
+        }
+        throw new Error(message);
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get('Content-Disposition') || '';
+      const match = /filename="?([^"]+)"?/i.exec(disposition);
+      const filename = match?.[1] || `mehrli-qollar-ishchilar-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      const count = Number(res.headers.get('X-Export-Count') || 0);
+      return { blob, filename, count };
+    },
     employers() {
       return apiRequest<{
         employers: Array<{

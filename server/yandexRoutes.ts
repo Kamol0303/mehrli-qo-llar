@@ -26,6 +26,11 @@ import {
   parseBrigadeWorkerCount,
 } from './brigadeUtils';
 import {
+  buildWorkersExcelBuffer,
+  filterWorkersForExport,
+  normalizeExportLang,
+} from './workersExcelExport';
+import {
   canTransitionOrder,
   isOrderState,
   type OrderLifecycleStatus,
@@ -1984,14 +1989,12 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
   });
 
   // 3. Workers & 4. Employers management + Edit + Block/Unblock
-  router.get('/admin/workers', (req, res) => {
-    const auth = requireSuperAdmin(req, res);
-    if (!auth) return;
+  const collectAdminWorkers = () => {
     const states = new Map<string, Record<string, unknown>>();
     for (const s of sqlite.prepare('SELECT * FROM ishchi_holati').all() as Array<Record<string, unknown>>) {
       states.set(String(s.worker_id), s);
     }
-    const workers = db
+    return db
       .listUsers()
       .filter((u) => u.role === 'worker')
       .map((u) => {
@@ -2029,7 +2032,49 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
           createdAt: u.createdAt,
         };
       });
-    res.json({ workers });
+  };
+
+  router.get('/admin/workers', (req, res) => {
+    const auth = requireSuperAdmin(req, res);
+    if (!auth) return;
+    res.json({ workers: collectAdminWorkers() });
+  });
+
+  router.get('/admin/workers/export', async (req, res) => {
+    const auth = requireSuperAdmin(req, res);
+    if (!auth) return;
+    try {
+      const search = req.query.search ? String(req.query.search) : '';
+      const lang = normalizeExportLang(req.query.lang);
+      const workers = filterWorkersForExport(collectAdminWorkers(), search);
+      const buffer = await buildWorkersExcelBuffer(workers, lang);
+
+      const datePart = new Date().toISOString().slice(0, 10);
+      const filename = `mehrli-qollar-ishchilar-${datePart}.xlsx`;
+
+      logAdmin(auth.userId, 'export_workers_excel', {
+        targetType: 'workers',
+        targetId: 'all',
+        details: {
+          count: workers.length,
+          lang,
+          hasSearch: Boolean(search.trim()),
+        },
+      });
+
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('X-Export-Count', String(workers.length));
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).send(buffer);
+    } catch (err) {
+      res.status(500).json({
+        message: err instanceof Error ? err.message : 'Excel fayl yaratishda xatolik yuz berdi',
+      });
+    }
   });
 
   router.get('/admin/employers', (req, res) => {

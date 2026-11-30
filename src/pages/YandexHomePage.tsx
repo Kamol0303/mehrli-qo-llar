@@ -636,7 +636,7 @@ export default function YandexHomePage() {
       )}
 
       {/* 3. Adaptive Bottom Sheet */}
-      <div className="absolute bottom-0 left-0 right-0 z-[600] max-h-[60dvh] md:max-h-[calc(100dvh-2rem)] md:left-4 md:bottom-4 md:right-auto md:w-[440px] flex flex-col">
+      <div className="absolute bottom-0 left-0 right-0 z-[600] max-h-[60dvh] md:max-h-[calc(100dvh-5.5rem)] md:left-4 md:bottom-4 md:right-auto md:w-[440px] flex flex-col">
         <div className="bg-card/98 backdrop-blur-xl border-t md:border border-border rounded-t-3xl md:rounded-3xl shadow-2xl overflow-y-auto px-4 pt-3 pb-4 md:p-5 space-y-3">
           <div className="w-10 h-1 rounded-full bg-border mx-auto md:hidden shrink-0" />
 
