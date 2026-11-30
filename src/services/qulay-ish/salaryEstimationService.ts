@@ -24,47 +24,79 @@ interface SalaryFactors {
   jobTitle?: string;
 }
 
-// Base salary matrix by category and experience level (in daily rate)
+import {
+  LABOR_CODE_MONTHLY_WORKDAYS,
+  UZBEKISTAN_DAILY_WAGE_BENCHMARK,
+  calculateAverageDailyWage,
+} from '../../lib/wageUtils';
+
+export {
+  LABOR_CODE_MONTHLY_WORKDAYS,
+  UZBEKISTAN_DAILY_WAGE_BENCHMARK,
+  calculateAverageDailyWage,
+};
+
+// Base salary matrix by category and experience level (in Uzbekistan daily rate, UZS/day)
 const SALARY_MATRIX: Record<string, Record<string, { min: number; max: number }>> = {
   cooking: {
-    beginner: { min: 30000, max: 50000 },
-    intermediate: { min: 50000, max: 80000 },
-    expert: { min: 80000, max: 150000 }
+    beginner: { min: 140000, max: 160000 },
+    intermediate: { min: 155000, max: 185000 },
+    expert: { min: 180000, max: 200000 }
   },
   cleaning: {
-    beginner: { min: 25000, max: 40000 },
-    intermediate: { min: 40000, max: 60000 },
-    expert: { min: 60000, max: 100000 }
+    beginner: { min: 145000, max: 165000 },
+    intermediate: { min: 160000, max: 185000 },
+    expert: { min: 180000, max: 200000 }
+  },
+  house_cleaning: {
+    beginner: { min: 150000, max: 170000 },
+    intermediate: { min: 170000, max: 185000 },
+    expert: { min: 180000, max: 200000 }
+  },
+  hotel_cleaning: {
+    beginner: { min: 160000, max: 180000 },
+    intermediate: { min: 175000, max: 195000 },
+    expert: { min: 190000, max: 200000 }
   },
   childcare: {
-    beginner: { min: 40000, max: 60000 },
-    intermediate: { min: 60000, max: 100000 },
-    expert: { min: 100000, max: 180000 }
+    beginner: { min: 145000, max: 165000 },
+    intermediate: { min: 160000, max: 180000 },
+    expert: { min: 175000, max: 200000 }
+  },
+  postpartum_care: {
+    beginner: { min: 165000, max: 185000 },
+    intermediate: { min: 180000, max: 195000 },
+    expert: { min: 190000, max: 200000 }
   },
   elderly_care: {
-    beginner: { min: 50000, max: 70000 },
-    intermediate: { min: 70000, max: 120000 },
-    expert: { min: 120000, max: 200000 }
+    beginner: { min: 150000, max: 170000 },
+    intermediate: { min: 165000, max: 185000 },
+    expert: { min: 180000, max: 200000 }
+  },
+  elder_care: {
+    beginner: { min: 150000, max: 170000 },
+    intermediate: { min: 165000, max: 185000 },
+    expert: { min: 180000, max: 200000 }
   },
   tutoring: {
-    beginner: { min: 40000, max: 70000 },
-    intermediate: { min: 70000, max: 120000 },
-    expert: { min: 120000, max: 250000 }
+    beginner: { min: 150000, max: 175000 },
+    intermediate: { min: 170000, max: 195000 },
+    expert: { min: 185000, max: 220000 }
   },
   handicraft: {
-    beginner: { min: 35000, max: 55000 },
-    intermediate: { min: 55000, max: 90000 },
-    expert: { min: 90000, max: 150000 }
+    beginner: { min: 140000, max: 160000 },
+    intermediate: { min: 155000, max: 180000 },
+    expert: { min: 175000, max: 200000 }
   },
   beauty: {
-    beginner: { min: 35000, max: 60000 },
-    intermediate: { min: 60000, max: 100000 },
-    expert: { min: 100000, max: 180000 }
+    beginner: { min: 150000, max: 175000 },
+    intermediate: { min: 170000, max: 195000 },
+    expert: { min: 185000, max: 210000 }
   },
   default: {
-    beginner: { min: 30000, max: 50000 },
-    intermediate: { min: 50000, max: 80000 },
-    expert: { min: 80000, max: 150000 }
+    beginner: { min: 140000, max: 160000 },
+    intermediate: { min: 150000, max: 180000 },
+    expert: { min: 175000, max: 200000 }
   }
 };
 
@@ -199,8 +231,8 @@ function _getSalaryTypeAdjustment(salaryType: string): number {
       // Convert daily to hourly (8-hour workday)
       return 1 / 8;
     case 'monthly':
-      // Convert daily to monthly (22 working days)
-      return 22;
+      // Uzbekistan Labor Code average monthly workdays (25.3)
+      return LABOR_CODE_MONTHLY_WORKDAYS;
     case 'fixed':
     case 'daily':
     default:

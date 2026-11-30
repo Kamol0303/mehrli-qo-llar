@@ -475,11 +475,16 @@ export function attachAiRoutes(router: Router, ctx: AiRouteContext): void {
       : undefined;
 
     try {
+      const workspaceModelPath = `${process.cwd()}/data/models/Llama-3.2-1B-Instruct-Q4_K_M.gguf`;
       const localModelPath =
-        process.env.LLAMA_MODEL_PATH?.trim() || '/opt/ai-models/Llama-3.2-1B-Instruct-Q4_K_M.gguf';
+        process.env.LLAMA_MODEL_PATH?.trim() ||
+        (existsSync(workspaceModelPath) && process.env.PREFER_LOCAL_LLAMA === '1'
+          ? workspaceModelPath
+          : '/opt/ai-models/Llama-3.2-1B-Instruct-Q4_K_M.gguf');
       const hasLocalLlama =
         existsSync(localModelPath) &&
         (Boolean(process.env.AI_PYTHON_BIN?.trim() && existsSync(process.env.AI_PYTHON_BIN.trim())) ||
+          (process.env.PREFER_LOCAL_LLAMA === '1' && existsSync(`${process.cwd()}/.venv/bin/python`)) ||
           existsSync('/opt/ai-venv/bin/python'));
 
       const useGemini = hasGeminiApiKey() && (process.env.PREFER_LOCAL_LLAMA !== '1' || !hasLocalLlama);

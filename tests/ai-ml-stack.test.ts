@@ -204,6 +204,8 @@ test('Real AI/ML Stack E2E: XGBoost, Prophet, PyTorch LSTM, Tesseract OCR, Local
     return;
   }
 
+  const prevPreferLocal = process.env.PREFER_LOCAL_LLAMA;
+  process.env.PREFER_LOCAL_LLAMA = '1';
   aiBridge.setPort(Number(process.env.TEST_AI_SERVICE_PORT || 8019));
 
   const tempDir = mkdtempSync(join(tmpdir(), 'mq-ai-ml-'));
@@ -396,6 +398,8 @@ test('Real AI/ML Stack E2E: XGBoost, Prophet, PyTorch LSTM, Tesseract OCR, Local
     };
     assert.ok(logsJson.summary.totalConversations >= 1);
   } finally {
+    if (prevPreferLocal === undefined) delete process.env.PREFER_LOCAL_LLAMA;
+    else process.env.PREFER_LOCAL_LLAMA = prevPreferLocal;
     await srv.close();
     aiBridge.shutdown();
     rmSync(tempDir, { recursive: true, force: true });
