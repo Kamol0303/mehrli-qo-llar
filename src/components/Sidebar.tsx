@@ -18,6 +18,7 @@ import {
   Building2,
   Banknote,
   Sliders,
+  BrainCircuit,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { clsx, type ClassValue } from 'clsx';
@@ -71,6 +72,7 @@ export default function Sidebar() {
       { icon: Sliders, label: t('super_admin.nav_matching'), path: '/super-admin/matching', end: false },
       { icon: Building2, label: t('super_admin.nav_organizations'), path: '/super-admin/organizations', end: false },
       { icon: BarChart3, label: t('super_admin.nav_analytics'), path: '/super-admin/analytics', end: false },
+      { icon: BrainCircuit, label: t('super_admin.nav_ai_hub'), path: '/super-admin/ai-hub', end: false },
       { icon: Activity, label: t('super_admin.nav_logs'), path: '/super-admin/logs', end: false },
     ],
   };

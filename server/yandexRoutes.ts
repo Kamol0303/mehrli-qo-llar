@@ -30,6 +30,7 @@ import {
   filterWorkersForExport,
   normalizeExportLang,
 } from './workersExcelExport';
+import { validateOtherServiceNote } from './orderValidation';
 import {
   canTransitionOrder,
   isOrderState,
@@ -560,7 +561,7 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
     const row = sqlite
       .prepare(
         `SELECT o.*, b.service_type, b.duration_type, b.payment_method, b.recommended_rate,
-                b.district, b.employer_id, b.employer_name, b.order_mode, b.worker_count,
+                b.district, b.note, b.employer_id, b.employer_name, b.order_mode, b.worker_count,
                 b.brigade_id, b.brigade_name, u.rating as employer_rating
          FROM buyurtma_takliflari o
          JOIN ish_buyurtmasi b ON b.id = o.order_id
@@ -592,6 +593,7 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
         expiresAt: String(row.expires_at),
         noExpiry,
         district: row.district ? String(row.district) : null,
+        note: row.note ? String(row.note) : null,
         employerName: row.employer_name ? String(row.employer_name) : 'Ish beruvchi',
         employerRating: Number(row.employer_rating || 5),
         orderMode: normalizeOrderMode(row.order_mode),
@@ -734,7 +736,6 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
     const lng = Number(req.body?.lng);
     const addressText = req.body?.addressText ? String(req.body.addressText).trim().slice(0, 280) : null;
     const district = req.body?.district ? String(req.body.district).trim().slice(0, 80) : employer.district;
-    const note = req.body?.note ? String(req.body.note).trim().slice(0, 500) : null;
 
     if (!(YANDEX_SERVICE_TYPES as readonly string[]).includes(serviceType)) {
       return res.status(400).json({ message: 'Xizmat turini tanlang' });
@@ -745,6 +746,12 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
     if (!isValidCoord(lat, lng)) {
       return res.status(400).json({ message: 'Xaritadan manzil nuqtasini belgilang' });
     }
+
+    const noteValidation = validateOtherServiceNote(serviceType, req.body?.note);
+    if ('code' in noteValidation) {
+      return res.status(400).json({ code: noteValidation.code, message: noteValidation.message });
+    }
+    const note = noteValidation.note;
 
     // Prevent spam: only 1 active searching/in-progress order per employer at a time unless previous is closed
     const existingActive = sqlite

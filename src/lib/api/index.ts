@@ -563,7 +563,257 @@ export const api = {
 
   ai: {
     status() {
-      return apiRequest<{ live: boolean; provider: string }>('/ai/status');
+      return apiRequest<{
+        ok: boolean;
+        engines: {
+          xgboost: { engine: string; version?: string; trained: boolean; meta?: Record<string, unknown> | null };
+          prophet: { engine: string; version?: string; available: boolean };
+          lstm: { engine: string; version?: string; available: boolean };
+          tesseract: { engine: string; version?: string; available: boolean; languages?: string };
+          local_llama: {
+            engine: string;
+            model_path?: string;
+            model_name?: string;
+            model_exists: boolean;
+            loaded: boolean;
+            calls_served?: number;
+          };
+        };
+        dbStats?: {
+          ocrScans: number;
+          assistantMessages: number;
+          recentRuns: Array<{
+            id: string;
+            modelType: string;
+            status: string;
+            summary: Record<string, unknown>;
+            createdBy: string | null;
+            createdAt: string;
+          }>;
+        };
+      }>('/ai/status');
+    },
+    trainMatching() {
+      return apiRequest<{
+        engine: string;
+        xgboost_version: string;
+        trained_at: string;
+        samples: Record<string, number>;
+        validation_rmse: number;
+        validation_r2: number;
+        feature_importances: Record<string, number>;
+      }>('/ai/matching/train', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+    },
+    predictMatching(body: {
+      serviceType: string;
+      lat?: number;
+      lng?: number;
+      orderMode?: 'single' | 'brigade';
+      limit?: number;
+    }) {
+      return apiRequest<{
+        engine: string;
+        xgboost_version: string;
+        model_meta: Record<string, unknown>;
+        query: Record<string, unknown>;
+        recommendations: Array<{
+          worker_id: string;
+          full_name: string;
+          district: string;
+          rating: number;
+          completed_jobs: number;
+          is_verified: boolean;
+          is_online: boolean;
+          distance_km: number;
+          service_types: string[];
+          brigade_size: number;
+          match_score: number;
+          xgb_raw_prediction: number;
+          reasons: string[];
+        }>;
+      }>('/ai/matching/predict', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+    },
+    forecastDemand(params?: { horizonDays?: number; serviceType?: string; district?: string }) {
+      const q = toQuery(
+        stringifyParams({
+          horizonDays: params?.horizonDays ?? 14,
+          serviceType: params?.serviceType && params.serviceType !== 'all' ? params.serviceType : undefined,
+          district: params?.district && params.district !== 'all' ? params.district : undefined,
+        }),
+      );
+      return apiRequest<{
+        engines: string[];
+        generated_at: string;
+        filters: { horizon_days: number; service_type: string | null; district: string | null };
+        source_orders_count: number;
+        total_database_orders: number;
+        history: Array<{ date: string; actual: number }>;
+        forecast: Array<{
+          date: string;
+          prophet: number;
+          prophet_lower: number;
+          prophet_upper: number;
+          lstm: number;
+          ensemble: number;
+        }>;
+        summary: {
+          prophet_total: number;
+          lstm_total: number;
+          ensemble_total: number;
+          peak_day: { date: string; ensemble: number; prophet: number; lstm: number } | null;
+          avg_daily_forecast: number;
+        };
+        by_service: Array<{
+          service_type: string;
+          historical_count: number;
+          forecast_next_period: number;
+          share_percent: number;
+        }>;
+        by_district: Array<{
+          district: string;
+          historical_count: number;
+          forecast_next_period: number;
+          share_percent: number;
+        }>;
+        lstm_meta: {
+          engine: string;
+          torch_version: string;
+          architecture: string;
+          sequence_length: number;
+          epochs: number;
+          training_windows: number;
+          initial_mse_loss: number;
+          final_mse_loss: number;
+        };
+      }>(`/ai/forecast/demand${q}`);
+    },
+    runKycOcr(body: {
+      verificationId?: string;
+      uploadUrl?: string;
+      imageBase64?: string;
+      expectedName?: string;
+      expectedPassport?: string;
+      expectedPinfl?: string;
+    }) {
+      return apiRequest<{
+        id: string;
+        verificationId: string | null;
+        userId: string;
+        documentUrl: string | null;
+        engine: string;
+        tesseract_version: string;
+        languages_used: string;
+        processed_at: string;
+        confidence: number;
+        word_count: number;
+        extracted: {
+          document_type: string;
+          full_name: string | null;
+          first_name: string | null;
+          last_name: string | null;
+          passport_series: string | null;
+          passport_number: string | null;
+          pinfl: string | null;
+          dates: string[];
+          issue_date: string | null;
+          expiry_date: string | null;
+        };
+        raw_text: string;
+        cross_check: Array<{ field: string; matched: boolean; detail: string }>;
+        recommendation: string;
+      }>('/ai/kyc/ocr', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+    },
+    listKycOcr(params?: { verificationId?: string; limit?: number }) {
+      const q = toQuery(
+        stringifyParams({
+          verificationId: params?.verificationId,
+          limit: params?.limit,
+        }),
+      );
+      return apiRequest<{
+        items: Array<{
+          id: string;
+          verificationId: string | null;
+          userId: string;
+          documentUrl: string | null;
+          engine: string;
+          tesseractVersion: string | null;
+          confidence: number;
+          extracted: Record<string, unknown>;
+          rawText: string;
+          crossCheck: Array<{ field: string; matched: boolean; detail: string }>;
+          recommendation: string;
+          createdAt: string;
+        }>;
+      }>(`/ai/kyc/ocr${q}`);
+    },
+    chatAssistant(body: {
+      message: string;
+      lang?: string;
+      history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+    }) {
+      return apiRequest<{
+        engine: string;
+        model: string;
+        lang: string;
+        reply: string;
+        latency_ms: number;
+        usage: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+        grounded_stats: Record<string, unknown>;
+        generated_at: string;
+      }>('/ai/assistant/chat', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+    },
+    listAssistantLogs(limit = 30) {
+      return apiRequest<{
+        summary: { totalConversations: number; avgLatencyMs: number; totalTokens: number };
+        items: Array<{
+          id: string;
+          userId: string | null;
+          userRole: string | null;
+          lang: string;
+          userMessage: string;
+          assistantReply: string;
+          modelName: string;
+          latencyMs: number;
+          totalTokens: number;
+          createdAt: string;
+        }>;
+      }>(`/ai/assistant/logs?limit=${limit}`);
+    },
+    analyzeSafety(body?: { customText?: string; sourceType?: string }) {
+      return apiRequest<{
+        engines: string[];
+        analyzed_at: string;
+        summary: { total: number; xavfli: number; shubhali: number; normal: number };
+        items: Array<{
+          source_type: string;
+          record_id: string;
+          actor: string;
+          text: string;
+          created_at: string;
+          risk_level: 'xavfli' | 'shubhali' | 'normal';
+          risk_score: number;
+          xgb_probabilities: { normal: number; shubhali: number; xavfli: number };
+          isolation_anomaly: boolean;
+          anomaly_score: number;
+          matched_keywords: string[];
+        }>;
+      }>('/ai/safety/analyze', {
+        method: 'POST',
+        body: JSON.stringify(body ?? {}),
+      });
     },
     vacancy(body: {
       title?: string;

@@ -1,167 +1,177 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  X, Sparkles, Bot, User, Loader2, Maximize2, Minimize2,
-  HelpCircle, Briefcase, Search, FileText, Send
+  X,
+  Sparkles,
+  Bot,
+  User,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  ShieldCheck,
+  Briefcase,
+  Users,
+  AlertTriangle,
+  Send,
+  Cpu,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import ReactMarkdown from 'react-markdown';
 import { useTranslation } from 'react-i18next';
-import type { AILanguage } from '../services/aiAssistantService';
+import { api } from '../lib/api';
 
-interface Message {
+interface ChatMsg {
   role: 'user' | 'assistant';
   content: string;
+  meta?: { model?: string; latencyMs?: number };
 }
 
-const PREDEFINED_RESPONSES: Record<AILanguage, Record<string, string>> = {
-  uz: {
-    jobs_search: `**Ishchi topish:**\n\n1. "Buyurtmalar" bo'limiga o'ting\n2. Yoʻnalishni tanlang\n3. Ishchining roʻyxatdagi telefoniga qoʻngʻiroq qiling yoki chat yozing\n\n**Eslatma:** Tasdiqlash markazi tasdiqlamagan boʻlsa ham ishchi ishlayveradi.`,
-    post_job: `**E'lon joylanmaydi.**\n\nBuyurtmachilar e'lon bermaydi. Buyurtmalar bo'limida ishchilar chiqadi. Ularning roʻyxatdan oʻtgan telefoniga qoʻngʻiroq qiling yoki chat yozing.`,
-    contract: `**Shartnoma tuzish:**\n\n1. Nomzod bilan kelishib oling\n2. "Shartnoma tuzish" tugmasini bosing\n3. Shartlarni kiriting\n4. Ikkala tomon imzolashi kerak\n\n**Muhim:** Shartnoma qonuniy hujjat!`,
-    dispute: `**Nizo yuzaga kelsa:**\n\n1. Shartnoma sahifasiga o'ting\n2. "Nizo ochish" tugmasini bosing\n3. Muammoni yozing\n4. Admin 24-48 soat ichida ko'rib chiqadi`,
-    profile: `**Profilni to'ldirish:**\n\n1. "Profil" bo'limiga o'ting\n2. Ma'lumotlarni qo'shing\n3. Rasm yuklang\n4. "Saqlash" tugmasini bosing`,
-    default: `Kechirasiz, men faqat Mehrli qo'llar platformasi bo'yicha yordam bera olaman. Ish qidirish, ariza topshirish, shartnoma tuzish haqida savol bering.`
-  },
-  ru: {
-    jobs_search: `**Поиск работы:**\n\n1. Перейдите в раздел **Работа**\n2. Введите ключевые слова\n3. Используйте фильтры\n4. Нажмите **Подать заявку**\n\n**Совет:** Заполните профиль!`,
-    post_job: `**Объявления не размещаются.**\n\nЗаказчики не публикуют вакансии. В разделе заказов показаны работники — звоните на номер регистрации или пишите в чат.`,
-    contract: `**Создание контракта:**\n\n1. Договоритесь с кандидатом\n2. Нажмите **Создать контракт**\n3. Укажите условия\n4. Обе стороны подписывают`,
-    dispute: `**Если возник спор:**\n\n1. Перейдите на страницу контракта\n2. Нажмите **Открыть спор**\n3. Опишите проблему\n4. Админ рассмотрит за 24-48 часов`,
-    profile: `**Заполнение профиля:**\n\n1. Перейдите в **Мой профиль**\n2. Добавьте данные\n3. Загрузите фото\n4. Нажмите **Сохранить**`,
-    default: `Извините, я могу помочь только по вопросам платформы Mehrli qo'llar. Задавайте вопросы о поиске работы, заявках, контрактах.`
-  },
-  en: {
-    jobs_search: `**Finding a Job:**\n\n1. Go to the **Jobs** section\n2. Enter keywords\n3. Use filters\n4. Click **Apply**\n\n**Tip:** Complete your profile!`,
-    post_job: `**Listings are closed.**\n\nEmployers do not post ads. The orders screen shows workers. Call the phone they registered with, or open a chat.`,
-    contract: `**Creating a Contract:**\n\n1. Agree with candidate\n2. Click **Create Contract**\n3. Enter terms\n4. Both parties sign`,
-    dispute: `**If a Dispute Arises:**\n\n1. Go to contract page\n2. Click **Open Dispute**\n3. Describe the issue\n4. Admin reviews within 24-48 hours`,
-    profile: `**Completing Profile:**\n\n1. Go to **My Profile**\n2. Add information\n3. Upload photo\n4. Click **Save**`,
-    default: `Sorry, I can only help with Mehrli qo'llar platform questions. Ask about job search, applications, contracts.`
-  }
+type LangCode = 'uz' | 'ru' | 'en';
+
+const QUICK_PROMPTS: Record<
+  LangCode,
+  Array<{ key: string; label: string; text: string; icon: 'order' | 'brigade' | 'kyc' | 'sos' }>
+> = {
+  uz: [
+    { key: 'order', icon: 'order', label: 'Buyurtma berish', text: 'Uy tozalash uchun qanday buyurtma bersam bo‘ladi?' },
+    { key: 'brigade', icon: 'brigade', label: 'Brigada (15–20 kishi)', text: '15-20 kishilik brigadani qanday chaqirish mumkin?' },
+    { key: 'kyc', icon: 'kyc', label: 'KYC tasdiqlash', text: 'Ishchi sifatida KYC tekshiruvdan qanday o‘taman?' },
+    { key: 'sos', icon: 'sos', label: 'Xavfsizlik / SOS', text: 'Ish paytida xavfsizlik va SOS tugmasi qanday ishlaydi?' },
+  ],
+  ru: [
+    { key: 'order', icon: 'order', label: 'Создать заказ', text: 'Как оформить заказ на уборку дома?' },
+    { key: 'brigade', icon: 'brigade', label: 'Бригада (15–20 чел.)', text: 'Как вызвать бригаду из 15-20 работников?' },
+    { key: 'kyc', icon: 'kyc', label: 'KYC проверка', text: 'Как пройти KYC верификацию работнику?' },
+    { key: 'sos', icon: 'sos', label: 'Безопасность / SOS', text: 'Как работает безопасность и кнопка SOS во время заказа?' },
+  ],
+  en: [
+    { key: 'order', icon: 'order', label: 'Place an order', text: 'How do I book a house cleaning order?' },
+    { key: 'brigade', icon: 'brigade', label: 'Brigade (15–20)', text: 'How can I request a 15-20 worker brigade?' },
+    { key: 'kyc', icon: 'kyc', label: 'KYC verification', text: 'How do I complete KYC verification as a worker?' },
+    { key: 'sos', icon: 'sos', label: 'Safety / SOS', text: 'How do safety monitoring and the SOS button work?' },
+  ],
+};
+
+const WELCOME_TEXT: Record<LangCode, (name: string) => string> = {
+  uz: (name) =>
+    `Assalomu alaykum${name ? `, **${name}**` : ''}! Men **Mehrli Qo‘llar** 24/7 **Local LLaMA** AI yordamchisiman. Buyurtmalar, 15–20 kishilik brigadalar, tariflar, KYC va xavfsizlik bo‘yicha savol bering.`,
+  ru: (name) =>
+    `Здравствуйте${name ? `, **${name}**` : ''}! Я круглосуточный **Local LLaMA** AI-помощник **Mehrli Qo‘llar**. Задайте вопрос о заказах, бригадах, тарифах, KYC или безопасности.`,
+  en: (name) =>
+    `Hello${name ? `, **${name}**` : ''}! I am the 24/7 **Local LLaMA** assistant for **Mehrli Qo‘llar**. Ask about orders, 15–20 worker brigades, tariffs, KYC verification, or safety.`,
 };
 
 export default function ChatAssistant() {
-  const { t, i18n } = useTranslation();
-  const lang = (i18n.language?.slice(0, 2) as AILanguage) in { uz: 1, ru: 1, en: 1 }
-    ? (i18n.language.slice(0, 2) as AILanguage)
-    : 'uz';
+  const { i18n } = useTranslation();
+  const rawLang = (i18n.language || 'uz').slice(0, 2).toLowerCase();
+  const lang: LangCode = rawLang === 'ru' || rawLang === 'en' ? rawLang : 'uz';
   const { profile } = useAuth();
+
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      role: 'assistant',
-      content: t('chat.ai_welcome', { name: profile?.fullName || t('common.unknown') })
-    }
+  const [messages, setMessages] = useState<ChatMsg[]>(() => [
+    { role: 'assistant', content: WELCOME_TEXT[lang](profile?.fullName || '') },
   ]);
   const [loading, setLoading] = useState(false);
   const [inputMessage, setInputMessage] = useState('');
+  const [activeModel, setActiveModel] = useState<string>('Llama-3.2-1B-Instruct (Local)');
   const scrollRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setMessages((prev) => {
+      if (prev.length === 1 && prev[0].role === 'assistant') {
+        return [{ role: 'assistant', content: WELCOME_TEXT[lang](profile?.fullName || '') }];
+      }
+      return prev;
+    });
+  }, [lang, profile?.fullName]);
 
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages]);
+  }, [messages, loading]);
 
-  const sendMessage = (text: string) => {
-    if (!text.trim() || loading) return;
+  const sendMessage = async (text: string) => {
+    const clean = text.trim();
+    if (!clean || loading) return;
 
-    setMessages(prev => [...prev, { role: 'user', content: text }]);
+    const historyForApi = messages
+      .slice(-6)
+      .map((m) => ({ role: m.role, content: m.content }));
+
+    setMessages((prev) => [...prev, { role: 'user', content: clean }]);
     setInputMessage('');
     setLoading(true);
 
-    setTimeout(() => {
-      const langResponses = PREDEFINED_RESPONSES[lang] ?? PREDEFINED_RESPONSES.uz;
-      const query = text.toLowerCase();
-      
-      let response = langResponses.default;
-      
-      if (query.includes('ish') || query.includes('job') || query.includes('работ') || query.includes('вакан')) {
-        response = langResponses.jobs_search;
-      } else if (query.includes('joylashtir') || query.includes('post') || query.includes('размест')) {
-        response = langResponses.post_job;
-      } else if (query.includes('shartnoma') || query.includes('contract') || query.includes('контракт')) {
-        response = langResponses.contract;
-      } else if (query.includes('nizo') || query.includes('dispute') || query.includes('спор')) {
-        response = langResponses.dispute;
-      } else if (query.includes('profil') || query.includes('profile') || query.includes('профиль')) {
-        response = langResponses.profile;
-      }
-      
-      setMessages(prev => [
+    try {
+      const res = await api.ai.chatAssistant({
+        message: clean,
+        lang,
+        history: historyForApi,
+      });
+      if (res.model) setActiveModel(res.model);
+      setMessages((prev) => [
         ...prev,
-        { role: 'assistant', content: response }
+        {
+          role: 'assistant',
+          content: res.reply,
+          meta: {
+            model: res.model,
+            latencyMs: Math.round(res.latency_ms),
+          },
+        },
       ]);
+    } catch (err) {
+      const errMsg =
+        err instanceof Error && err.message
+          ? err.message
+          : lang === 'ru'
+            ? 'Локальная модель LLaMA временно занята. Попробуйте через пару секунд.'
+            : lang === 'en'
+              ? 'Local LLaMA is busy right now. Please retry in a few seconds.'
+              : 'Local LLaMA modeli hozir band. Bir necha soniyadan so‘ng qayta urinib ko‘ring.';
+      setMessages((prev) => [...prev, { role: 'assistant', content: `⚠️ ${errMsg}` }]);
+    } finally {
       setLoading(false);
-    }, 500);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    sendMessage(inputMessage);
+    void sendMessage(inputMessage);
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage(inputMessage);
+  const renderIcon = (kind: 'order' | 'brigade' | 'kyc' | 'sos') => {
+    switch (kind) {
+      case 'order':
+        return <Briefcase size={14} className="text-[#1a7c78]" />;
+      case 'brigade':
+        return <Users size={14} className="text-[#c6a15b]" />;
+      case 'kyc':
+        return <ShieldCheck size={14} className="text-emerald-400" />;
+      case 'sos':
+        return <AlertTriangle size={14} className="text-rose-400" />;
     }
   };
 
-  const handleQuestionClick = (questionText: string) => {
-    sendMessage(questionText);
-  };
-
-  const questions = [
-    {
-      key: 'jobs_search',
-      icon: Search,
-      label: t('chat.ai_label_jobs'),
-      text: t('chat.ai_prompt_jobs'),
-      iconBg: 'bg-blue-500/20',
-      iconColor: 'text-blue-300'
-    },
-    {
-      key: 'post_job',
-      icon: Briefcase,
-      label: t('chat.ai_label_post'),
-      text: t('chat.ai_prompt_post'),
-      iconBg: 'bg-emerald-500/20',
-      iconColor: 'text-emerald-300'
-    },
-    {
-      key: 'contract',
-      icon: FileText,
-      label: t('chat.ai_label_contract'),
-      text: t('chat.ai_prompt_contract'),
-      iconBg: 'bg-purple-500/20',
-      iconColor: 'text-purple-300'
-    },
-    {
-      key: 'dispute',
-      icon: HelpCircle,
-      label: t('chat.ai_label_dispute'),
-      text: t('chat.ai_prompt_dispute'),
-      iconBg: 'bg-amber-500/20',
-      iconColor: 'text-amber-300'
-    },
-  ];
+  const quickItems = QUICK_PROMPTS[lang];
 
   return (
     <>
       <motion.button
-        whileHover={{ scale: 1.1 }}
-        whileTap={{ scale: 0.9 }}
-        onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-8 right-8 z-50 w-16 h-16 bg-blue-600 hover:bg-blue-500 text-white rounded-full shadow-2xl shadow-blue-600/40 flex items-center justify-center group transition-colors duration-200"
+        type="button"
+        data-testid="local-llama-fab"
+        whileHover={{ scale: 1.06 }}
+        whileTap={{ scale: 0.94 }}
+        onClick={() => setIsOpen((v) => !v)}
+        aria-label="Local LLaMA AI Assistant"
+        className="fixed bottom-5 right-5 z-[90] flex h-14 w-14 items-center justify-center rounded-2xl bg-[#102833] text-white shadow-2xl ring-2 ring-[#c6a15b]/70 hover:bg-[#1a7c78] transition-colors"
       >
-        {isOpen ? <X size={28} /> : <Sparkles size={28} className="group-hover:rotate-12 transition-transform" />}
+        {isOpen ? <X size={24} /> : <Sparkles size={24} className="text-[#c6a15b]" />}
         {!isOpen && (
-          <span className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white text-[10px] font-black rounded-full flex items-center justify-center animate-bounce shadow-lg">
-            AI
+          <span className="absolute -top-2 -right-2 rounded-lg bg-[#1a7c78] px-1.5 py-0.5 text-[9px] font-black tracking-wider text-white shadow">
+            LLaMA
           </span>
         )}
       </motion.button>
@@ -169,179 +179,147 @@ export default function ChatAssistant() {
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.95 }}
+            data-testid="local-llama-drawer"
+            initial={{ opacity: 0, y: 18, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className={`fixed bottom-28 right-8 z-50 flex flex-col overflow-hidden shadow-2xl transition-all duration-300 ${
-              isExpanded ? 'w-[600px] h-[700px] rounded-[40px]' : 'w-[400px] h-[560px] rounded-[32px]'
+            exit={{ opacity: 0, y: 18, scale: 0.96 }}
+            className={`fixed bottom-22 right-4 sm:right-5 z-[95] flex flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#0f222c] text-slate-100 shadow-2xl transition-all duration-200 ${
+              isExpanded
+                ? 'w-[calc(100vw-2rem)] sm:w-[540px] h-[min(78vh,680px)]'
+                : 'w-[calc(100vw-2rem)] sm:w-[390px] h-[min(74vh,560px)]'
             }`}
-            style={{
-              background: 'linear-gradient(145deg, #0f172a 0%, #1e293b 100%)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              boxShadow: '0 32px 64px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.05) inset'
-            }}
           >
-            <div
-              className="p-5 flex items-center justify-between shrink-0"
-              style={{
-                background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-                borderBottom: '1px solid rgba(255,255,255,0.15)'
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center border border-white/25 shadow-inner">
-                  <Bot size={22} className="text-white" />
+            {/* Header */}
+            <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#102833] px-4 py-3.5 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1a7c78]/30 border border-[#c6a15b]/40">
+                  <Bot size={20} className="text-[#c6a15b]" />
                 </div>
-                <div>
-                  <h3 className="font-black text-white tracking-tight text-sm">{t('chat.ai_assistant')}</h3>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-blue-100">{t('chat.ai_online')}</p>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-white truncate">Local LLaMA 24/7</h3>
+                  <div className="flex items-center gap-1.5 text-[10px] text-emerald-300 font-semibold truncate">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                    <span className="truncate">{activeModel}</span>
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
-                  onClick={() => setIsExpanded(!isExpanded)}
-                  className="p-2 hover:bg-white/20 rounded-lg transition-colors text-white/80 hover:text-white"
+                  type="button"
+                  onClick={() => setIsExpanded((v) => !v)}
+                  className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
                 >
-                  {isExpanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+                  {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
                 </button>
                 <button
+                  type="button"
                   onClick={() => setIsOpen(false)}
-                  className="p-2 hover:bg-white/20 rounded-lg transition-colors text-white/80 hover:text-white"
+                  className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
                 >
-                  <X size={17} />
+                  <X size={16} />
                 </button>
               </div>
             </div>
 
-            <div
-              ref={scrollRef}
-              className="flex-1 overflow-y-auto p-5 space-y-5 scroll-smooth"
-              style={{ background: 'rgba(15, 23, 42, 0.6)' }}
-            >
+            {/* Messages */}
+            <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4">
               {messages.map((msg, idx) => (
                 <div
                   key={idx}
-                  className={`flex items-start gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}
+                  className={`flex items-start gap-2.5 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}
                 >
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                    msg.role === 'assistant'
-                      ? 'bg-blue-600/30 border border-blue-500/40'
-                      : 'bg-slate-600/50 border border-slate-500/40'
-                  }`}>
-                    {msg.role === 'assistant'
-                      ? <Bot size={16} className="text-blue-300" />
-                      : <User size={16} className="text-slate-200" />
-                    }
-                  </div>
-
-                  <div className={`max-w-[80%] p-4 rounded-2xl text-sm leading-relaxed ${
-                    msg.role === 'assistant'
-                      ? 'rounded-tl-none'
-                      : 'rounded-tr-none'
-                  }`}
-                    style={msg.role === 'assistant' ? {
-                      background: 'rgba(30, 41, 59, 0.95)',
-                      border: '1px solid rgba(255,255,255,0.1)',
-                      color: '#e2e8f0'
-                    } : {
-                      background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
-                      border: '1px solid rgba(255,255,255,0.15)',
-                      color: '#ffffff'
-                    }}
+                  <div
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${
+                      msg.role === 'assistant'
+                        ? 'bg-[#1a7c78]/25 border-[#1a7c78]/40 text-[#c6a15b]'
+                        : 'bg-slate-700/60 border-slate-500/40 text-white'
+                    }`}
                   >
-                    <div className="prose prose-sm max-w-none [&_p]:text-inherit [&_strong]:text-white [&_strong]:font-bold [&_li]:text-inherit [&_ol]:text-inherit [&_ul]:text-inherit">
+                    {msg.role === 'assistant' ? <Bot size={14} /> : <User size={14} />}
+                  </div>
+                  <div
+                    className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                      msg.role === 'assistant'
+                        ? 'rounded-tl-none bg-slate-800/90 border border-white/10 text-slate-100'
+                        : 'rounded-tr-none bg-[#1a7c78] text-white'
+                    }`}
+                  >
+                    <div className="prose prose-xs prose-invert max-w-none [&_p]:my-1 [&_strong]:text-white">
                       <ReactMarkdown>{msg.content}</ReactMarkdown>
                     </div>
+                    {msg.meta?.latencyMs ? (
+                      <div className="mt-1.5 flex items-center gap-1 text-[9px] text-slate-400 font-mono">
+                        <Cpu size={10} />
+                        <span>
+                          {msg.meta.model || 'Local LLaMA'} • {(msg.meta.latencyMs / 1000).toFixed(1)}s
+                        </span>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               ))}
 
               {loading && (
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-blue-600/30 border border-blue-500/40 flex items-center justify-center shrink-0">
-                    <Bot size={16} className="text-blue-300" />
+                <div className="flex items-start gap-2.5">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#1a7c78]/25 border border-[#1a7c78]/40 text-[#c6a15b]">
+                    <Bot size={14} />
                   </div>
-                  <div
-                    className="p-4 rounded-2xl rounded-tl-none"
-                    style={{
-                      background: 'rgba(30, 41, 59, 0.95)',
-                      border: '1px solid rgba(255,255,255,0.1)'
-                    }}
-                  >
-                    <Loader2 size={18} className="animate-spin text-blue-400" />
+                  <div className="rounded-2xl rounded-tl-none bg-slate-800/90 border border-white/10 px-3.5 py-2.5 flex items-center gap-2 text-xs text-slate-300">
+                    <Loader2 size={14} className="animate-spin text-[#c6a15b]" />
+                    <span>
+                      {lang === 'ru'
+                        ? 'Local LLaMA формирует ответ...'
+                        : lang === 'en'
+                          ? 'Local LLaMA is generating a reply...'
+                          : 'Local LLaMA javob tayyorlamoqda...'}
+                    </span>
                   </div>
                 </div>
               )}
             </div>
 
-            <div
-              className="p-5 shrink-0"
-              style={{
-                background: 'rgba(15, 23, 42, 0.95)',
-                borderTop: '1px solid rgba(255,255,255,0.08)'
-              }}
-            >
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">
-                {messages.length === 1
-                  ? t('chat.ai_choose_question')
-                  : t('chat.ai_other_questions')}
-              </p>
-              <div className="grid grid-cols-2 gap-2 mb-4">
-                {questions.map((q) => (
+            {/* Quick prompts + input */}
+            <div className="border-t border-white/10 bg-[#102833] p-3.5 shrink-0 space-y-2.5">
+              <div className="grid grid-cols-2 gap-1.5">
+                {quickItems.map((q) => (
                   <button
                     key={q.key}
-                    onClick={() => handleQuestionClick(q.text)}
+                    type="button"
                     disabled={loading}
-                    className="flex flex-col items-center gap-2 p-3 rounded-xl text-xs font-semibold transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed group hover:bg-slate-700/90 hover:border-white/20"
-                    style={{
-                      background: 'rgba(30, 41, 59, 0.8)',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      color: '#cbd5e1'
-                    }}
+                    onClick={() => void sendMessage(q.text)}
+                    className="flex items-center gap-2 rounded-xl border border-white/10 bg-slate-800/70 px-2.5 py-2 text-left text-[11px] font-semibold text-slate-200 hover:bg-slate-700/80 disabled:opacity-40 transition-colors"
                   >
-                    <div className={`w-8 h-8 rounded-lg ${q.iconBg} flex items-center justify-center group-hover:scale-110 transition-transform`}>
-                      <q.icon size={16} className={q.iconColor} />
-                    </div>
-                    <span className="text-center leading-tight">{q.label}</span>
+                    {renderIcon(q.icon)}
+                    <span className="truncate">{q.label}</span>
                   </button>
                 ))}
               </div>
-              
+
               <form onSubmit={handleSubmit} className="relative">
                 <input
-                  ref={inputRef}
                   type="text"
+                  data-testid="local-llama-input"
                   value={inputMessage}
                   onChange={(e) => setInputMessage(e.target.value)}
-                  onKeyPress={handleKeyPress}
-                  placeholder={t('chat.ai_input_placeholder')}
+                  placeholder={
+                    lang === 'ru'
+                      ? 'Напишите вопрос Local LLaMA...'
+                      : lang === 'en'
+                        ? 'Ask Local LLaMA anything...'
+                        : 'Local LLaMA ga savolingizni yozing...'
+                  }
                   disabled={loading}
-                  className="w-full px-4 py-3 pr-12 rounded-xl text-sm transition-all disabled:opacity-50 outline-none"
-                  style={{
-                    background: 'rgba(30, 41, 59, 0.8)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    color: '#e2e8f0'
-                  }}
+                  className="w-full rounded-xl border border-white/15 bg-slate-900/90 py-2.5 pl-3.5 pr-11 text-xs text-white placeholder:text-slate-400 outline-none focus:border-[#c6a15b]"
                 />
                 <button
                   type="submit"
+                  data-testid="local-llama-send"
                   disabled={loading || !inputMessage.trim()}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg transition-all disabled:opacity-40"
-                  style={{
-                    background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
-                    color: '#ffffff'
-                  }}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-[#1a7c78] p-2 text-white hover:bg-[#156562] disabled:opacity-40"
                 >
-                  <Send size={16} />
+                  <Send size={14} />
                 </button>
               </form>
-              
-              <p className="text-[9px] text-center text-slate-600 mt-3 font-medium uppercase tracking-widest">
-                {t('chat.ai_disclaimer')}
-              </p>
             </div>
           </motion.div>
         )}

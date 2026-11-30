@@ -106,9 +106,11 @@ export default function YandexHomePage() {
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card_soon'>('cash');
   const [addressText, setAddressText] = useState('');
   const [orderNote, setOrderNote] = useState('');
+  const [noteError, setNoteError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [uiError, setUiError] = useState('');
   const [uiToast, setUiToast] = useState('');
+  const otherNoteRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Active order & worker state
   const [activeOrder, setActiveOrder] = useState<YandexOrder | null>(null);
@@ -342,6 +344,24 @@ export default function YandexHomePage() {
       navigate('/auth?mode=register');
       return;
     }
+    const trimmedNote = orderNote.trim();
+    if (serviceType === 'other') {
+      if (!trimmedNote) {
+        const msg = t('yandex.other_service_note_required');
+        setNoteError(msg);
+        setUiError(msg);
+        otherNoteRef.current?.focus();
+        return;
+      }
+      if (trimmedNote.length < 3) {
+        const msg = t('yandex.other_service_note_min');
+        setNoteError(msg);
+        setUiError(msg);
+        otherNoteRef.current?.focus();
+        return;
+      }
+    }
+    setNoteError('');
     setUiError('');
     setSubmitting(true);
     try {
@@ -353,7 +373,7 @@ export default function YandexHomePage() {
         lng: selectedPin[1],
         addressText: addressText.trim() || undefined,
         district: selectedDistrict,
-        note: orderNote.trim() || undefined,
+        note: trimmedNote || undefined,
         orderMode,
         workerCount: orderMode === 'brigada' ? safeWorkerCount : 1,
         brigadeId: orderMode === 'brigada' && selectedBrigadeId ? selectedBrigadeId : undefined,
@@ -361,6 +381,7 @@ export default function YandexHomePage() {
       setActiveOrder(res.order);
       setAddressText('');
       setOrderNote('');
+      setNoteError('');
     } catch (err) {
       setUiError(err instanceof Error ? err.message : t('errors.unexpected'));
     } finally {
@@ -732,6 +753,13 @@ export default function YandexHomePage() {
                   <span>★ {(activeOffer.employerRating ?? 5).toFixed(1)}</span>
                 </div>
 
+                {activeOffer.note && (
+                  <div className="rounded-xl border border-border bg-secondary/40 px-3 py-2 text-xs">
+                    <span className="font-bold text-muted-foreground">{t('yandex.order_note_title')}: </span>
+                    <span className="font-semibold text-foreground">{activeOffer.note}</span>
+                  </div>
+                )}
+
                 <p className="text-[11px] text-muted-foreground">{t('yandex.penalty_free_note')}</p>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -773,6 +801,12 @@ export default function YandexHomePage() {
                     </h2>
                     {activeOrder.brigadeName && (
                       <p className="text-xs font-bold text-[#1a7c78]">{activeOrder.brigadeName}</p>
+                    )}
+                    {activeOrder.note && (
+                      <p className="mt-1 text-xs font-medium text-muted-foreground">
+                        <span className="font-bold text-foreground">{t('yandex.order_note_title')}: </span>
+                        {activeOrder.note}
+                      </p>
                     )}
                   </div>
                   <p className="text-sm font-extrabold tabular-nums">{formatSom(activeOrder.agreedRate, i18n.language)}</p>
@@ -1014,6 +1048,12 @@ export default function YandexHomePage() {
                   </h2>
                   {activeOrder.brigadeName && (
                     <p className="text-xs font-bold text-[#1a7c78]">{activeOrder.brigadeName}</p>
+                  )}
+                  {activeOrder.note && (
+                    <p className="mt-1 text-xs font-medium text-muted-foreground">
+                      <span className="font-bold text-foreground">{t('yandex.order_note_title')}: </span>
+                      {activeOrder.note}
+                    </p>
                   )}
                 </div>
                 <p className="text-sm font-extrabold tabular-nums">{formatSom(activeOrder.recommendedRate, i18n.language)}</p>
@@ -1355,7 +1395,12 @@ export default function YandexHomePage() {
                       <button
                         key={srv.id}
                         type="button"
-                        onClick={() => setServiceType(srv.id)}
+                        onClick={() => {
+                          setServiceType(srv.id);
+                          if (srv.id !== 'other') {
+                            setNoteError('');
+                          }
+                        }}
                         className={`min-h-[44px] px-2.5 py-2 rounded-2xl border text-left transition-all flex items-center gap-2 ${
                           active
                             ? 'border-[#1a7c78] bg-[#1a7c78]/10 text-[#102833] dark:text-white'
@@ -1374,6 +1419,57 @@ export default function YandexHomePage() {
                     );
                   })}
                 </div>
+
+                {serviceType === 'other' && (
+                  <div className="mt-2.5 rounded-2xl border border-[#1a7c78]/35 bg-[#1a7c78]/5 p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="other-service-note"
+                        className="text-[11px] font-extrabold text-foreground"
+                      >
+                        {t('yandex.other_service_note_label')} <span className="text-rose-600">*</span>
+                      </label>
+                      <span className="rounded-md bg-rose-100 px-1.5 py-0.5 text-[10px] font-extrabold text-rose-700">
+                        {t('yandex.other_service_note_badge')}
+                      </span>
+                    </div>
+                    <textarea
+                      ref={otherNoteRef}
+                      id="other-service-note"
+                      rows={2}
+                      required
+                      maxLength={500}
+                      value={orderNote}
+                      onChange={(e) => {
+                        setOrderNote(e.target.value);
+                        if (noteError && e.target.value.trim().length >= 3) {
+                          setNoteError('');
+                        }
+                      }}
+                      placeholder={t('yandex.other_service_note_placeholder')}
+                      aria-invalid={Boolean(noteError)}
+                      className={`w-full rounded-xl border bg-background px-3 py-2 text-xs font-medium text-foreground resize-none focus:outline-none focus:ring-2 ${
+                        noteError
+                          ? 'border-rose-500 focus:ring-rose-500/30'
+                          : 'border-border focus:border-[#1a7c78] focus:ring-[#1a7c78]/25'
+                      }`}
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                      {noteError ? (
+                        <p role="alert" className="text-[11px] font-bold text-rose-600">
+                          {noteError}
+                        </p>
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground">
+                          {t('yandex.other_service_note_min')}
+                        </span>
+                      )}
+                      <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
+                        {orderNote.trim().length}/500
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Step 2: 3 Durations with Recommended Tariff */}

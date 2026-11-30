@@ -30,6 +30,7 @@ import SuperAdminTariffsPage from './pages/super-admin/TariffsPage';
 import SuperAdminMatchingPage from './pages/super-admin/MatchingPage';
 import SuperAdminOrganizationsPage from './pages/super-admin/OrganizationsPage';
 import SuperAdminAnalytics from './pages/super-admin/Analytics';
+import SuperAdminAiHubPage from './pages/super-admin/AiHubPage';
 import SuperAdminSystem from './pages/super-admin/System';
 import SuperAdminSettingsPage from './pages/super-admin/SettingsPage';
 import SuperAdminLogsPage from './pages/super-admin/LogsPage';
@@ -52,6 +53,7 @@ import { AuthProvider } from './context/AuthContext';
 import { SubscriptionProvider } from './context/SubscriptionContext';
 import { ThemeProvider } from './context/ThemeContext';
 import OfflineBanner from './components/OfflineBanner';
+import ChatAssistant from './components/ChatAssistant';
 import ErrorBoundary from './components/ErrorBoundary';
 import { useIsMobileUi } from './hooks/useIsMobileUi';
 import { useAuth } from './hooks/useAuth';
@@ -173,6 +175,7 @@ function AppRoutes({ mobile }: { mobile: boolean }) {
       <Route path="/super-admin/matching" element={<RoleProtectedRoute allowedRoles={['super_admin']}><SuperAdminMatchingPage /></RoleProtectedRoute>} />
       <Route path="/super-admin/organizations" element={<RoleProtectedRoute allowedRoles={['super_admin']}><SuperAdminOrganizationsPage /></RoleProtectedRoute>} />
       <Route path="/super-admin/analytics" element={<RoleProtectedRoute allowedRoles={['super_admin']}><SuperAdminAnalytics /></RoleProtectedRoute>} />
+      <Route path="/super-admin/ai-hub" element={<RoleProtectedRoute allowedRoles={['super_admin']}><SuperAdminAiHubPage /></RoleProtectedRoute>} />
       <Route path="/super-admin/logs" element={<RoleProtectedRoute allowedRoles={['super_admin']}><SuperAdminLogsPage /></RoleProtectedRoute>} />
 
       {/* Retained utility admin routes */}
@@ -270,6 +273,7 @@ function AppShell() {
         ) : (
           <AppRoutes mobile={mobile} />
         )}
+        {location.pathname !== '/auth' && location.pathname !== '/super-admin-login' && <ChatAssistant />}
         <OfflineBanner />
       </div>
     </Shell>

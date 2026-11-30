@@ -491,6 +491,7 @@ export interface WorkerOffer {
   expiresAt: string;
   noExpiry?: boolean;
   district?: string | null;
+  note?: string | null;
   employerName?: string;
   employerRating?: number;
   orderMode?: OrderMode;

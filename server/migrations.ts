@@ -402,6 +402,62 @@ export const MIGRATIONS: MigrationDef[] = [
       sqlite.exec(`DROP TABLE IF EXISTS ishchi_brigadalar;`);
     },
   },
+  {
+    version: 4,
+    name: '004_ai_ml_tables',
+    up: (sqlite: DatabaseSync) => {
+      sqlite.exec(`
+        CREATE TABLE IF NOT EXISTS ai_kyc_ocr_results (
+          id TEXT PRIMARY KEY,
+          verification_id TEXT,
+          user_id TEXT NOT NULL,
+          document_url TEXT,
+          engine TEXT NOT NULL DEFAULT 'Tesseract OCR',
+          tesseract_version TEXT,
+          confidence REAL NOT NULL DEFAULT 0,
+          extracted_json TEXT NOT NULL DEFAULT '{}',
+          raw_text TEXT NOT NULL DEFAULT '',
+          cross_check_json TEXT NOT NULL DEFAULT '{}',
+          recommendation TEXT NOT NULL DEFAULT 'manual_review',
+          created_by TEXT,
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_ai_ocr_verification ON ai_kyc_ocr_results(verification_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_ai_ocr_user ON ai_kyc_ocr_results(user_id, created_at);
+
+        CREATE TABLE IF NOT EXISTS ai_assistant_logs (
+          id TEXT PRIMARY KEY,
+          user_id TEXT,
+          user_role TEXT,
+          lang TEXT NOT NULL DEFAULT 'uz',
+          user_message TEXT NOT NULL,
+          assistant_reply TEXT NOT NULL,
+          model_name TEXT NOT NULL,
+          latency_ms INTEGER NOT NULL DEFAULT 0,
+          total_tokens INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_ai_assistant_created ON ai_assistant_logs(created_at);
+
+        CREATE TABLE IF NOT EXISTS ai_model_runs (
+          id TEXT PRIMARY KEY,
+          model_type TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'success',
+          summary_json TEXT NOT NULL DEFAULT '{}',
+          created_by TEXT,
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_ai_runs_type ON ai_model_runs(model_type, created_at);
+      `);
+    },
+    down: (sqlite: DatabaseSync) => {
+      sqlite.exec(`
+        DROP TABLE IF EXISTS ai_model_runs;
+        DROP TABLE IF EXISTS ai_assistant_logs;
+        DROP TABLE IF EXISTS ai_kyc_ocr_results;
+      `);
+    },
+  },
 ];
 
 export function runMigrations(sqlite: DatabaseSync): void {

@@ -7,6 +7,7 @@ import { VerificationRequest, Profile, VerificationRequestStatus } from '../../t
 import {
   ShieldCheck, CheckCircle, XCircle, Clock, AlertTriangle,
   Calendar, X, ZoomIn, Image, Search, Download, RefreshCw, FileText, Eye,
+  FileScan, Loader2,
 } from 'lucide-react';
 import SafeSelect from '../../components/SafeSelect';
 import { format } from 'date-fns';
@@ -222,6 +223,8 @@ export default function VerificationManagement() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
+  const [ocrLoading, setOcrLoading] = useState(false);
+  const [ocrResult, setOcrResult] = useState<Awaited<ReturnType<typeof api.ai.runKycOcr>> | null>(null);
 
   const isSuperAdmin = profile?.role === 'super_admin';
   const showToast = (msg: string, type: 'success' | 'error') => setToast({ msg, type });
@@ -275,6 +278,34 @@ export default function VerificationManagement() {
   const openDetail = async (req: VerificationRequest & { user?: Partial<Profile> }) => {
     setDetail(req);
     setAdminNotes(req.adminNotes || '');
+    setOcrResult(null);
+    // Load latest saved Tesseract OCR result for this KYC request if present
+    void api.ai
+      .listKycOcr({ verificationId: req.id, limit: 1 })
+      .then((res) => {
+        const latest = res.items[0];
+        if (!latest) return;
+        setOcrResult({
+          id: latest.id,
+          verificationId: latest.verificationId,
+          userId: latest.userId,
+          documentUrl: latest.documentUrl,
+          engine: latest.engine,
+          tesseract_version: latest.tesseractVersion || '',
+          languages_used: 'uzb+rus+eng',
+          processed_at: latest.createdAt,
+          confidence: latest.confidence,
+          word_count: latest.rawText ? latest.rawText.split(/\s+/).length : 0,
+          extracted: latest.extracted as Awaited<ReturnType<typeof api.ai.runKycOcr>>['extracted'],
+          raw_text: latest.rawText,
+          cross_check: latest.crossCheck,
+          recommendation: latest.recommendation,
+        });
+      })
+      .catch(() => {
+        /* ignore if no prior OCR */
+      });
+
     if (req.status === 'pending') {
       try {
         await api.verificationRequests.update(req.id, { action: 'under_review' });
@@ -285,6 +316,34 @@ export default function VerificationManagement() {
       }
     }
   };
+
+  async function runDetailOcr() {
+    if (!detail) return;
+    const docUrl = resolveDocUrl(detail);
+    if (!docUrl) {
+      showToast('Hujjat rasmi yuklanmagan', 'error');
+      return;
+    }
+    setOcrLoading(true);
+    try {
+      const res = await api.ai.runKycOcr({
+        verificationId: detail.id,
+        uploadUrl: docUrl,
+        expectedName: detail.passportData?.fullName || detail.user?.fullName || detail.userName || undefined,
+        expectedPassport:
+          detail.passportData?.series && detail.passportData?.number
+            ? `${detail.passportData.series}${detail.passportData.number}`
+            : undefined,
+        expectedPinfl: detail.passportData?.pinfl || undefined,
+      });
+      setOcrResult(res);
+      showToast(`Tesseract OCR yakunlandi (${res.confidence}%)`, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Tesseract OCR xatosi', 'error');
+    } finally {
+      setOcrLoading(false);
+    }
+  }
 
   async function handleAction(requestId: string, action: 'approve' | 'reject' | 'need_reupload', reason?: string) {
     setActionLoading(requestId);
@@ -632,6 +691,73 @@ export default function VerificationManagement() {
                 </div>
               </div>
             )}
+
+            {/* Real Tesseract OCR KYC Check */}
+            <div className="mb-4 rounded-2xl border border-[#1a7c78]/30 bg-[#1a7c78]/5 p-4 text-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-black uppercase tracking-wider text-[#102833] flex items-center gap-1.5">
+                    <FileScan size={15} className="text-[#1a7c78]" /> Tesseract OCR Hujjat Tekshiruvi
+                  </p>
+                  <p className="text-[11px] text-slate-600">
+                    Yuklangan pasport/hujjatdan ism, pasport raqami, JSHSHIR va sanalarni avtomatik o‘qiydi.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={ocrLoading || !resolveDocUrl(detail)}
+                  onClick={() => void runDetailOcr()}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#102833] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1a7c78] disabled:opacity-40"
+                >
+                  {ocrLoading ? <Loader2 size={14} className="animate-spin" /> : <FileScan size={14} />}
+                  Tesseract OCR tekshirish
+                </button>
+              </div>
+              {ocrResult && (
+                <div className="space-y-2 rounded-xl bg-white p-3 border border-slate-200 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-black text-[#102833]">
+                      {ocrResult.engine} {ocrResult.tesseract_version ? `v${ocrResult.tesseract_version}` : ''}
+                    </span>
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-bold text-emerald-800">
+                      Ishonchlilik: {ocrResult.confidence}% • {ocrResult.recommendation}
+                    </span>
+                  </div>
+                  <div className="grid gap-1.5 md:grid-cols-2">
+                    <div>F.I.Sh.: <strong>{ocrResult.extracted?.full_name || '—'}</strong></div>
+                    <div>
+                      Pasport:{' '}
+                      <strong className="font-mono">
+                        {ocrResult.extracted?.passport_series || ''}
+                        {ocrResult.extracted?.passport_number || '—'}
+                      </strong>
+                    </div>
+                    <div>JSHSHIR: <strong className="font-mono">{ocrResult.extracted?.pinfl || '—'}</strong></div>
+                    <div>Sanalar: <strong>{ocrResult.extracted?.dates?.join(', ') || '—'}</strong></div>
+                  </div>
+                  {ocrResult.cross_check?.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {ocrResult.cross_check.map((c, idx) => (
+                        <span
+                          key={idx}
+                          className={`rounded-lg px-2 py-0.5 font-bold ${
+                            c.matched ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                          }`}
+                        >
+                          {c.field}: {c.detail}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <details className="pt-1">
+                    <summary className="cursor-pointer font-bold text-slate-600">Tesseract xom matnini ko‘rish</summary>
+                    <pre className="mt-1.5 max-h-32 overflow-auto rounded-lg bg-slate-900 p-2.5 font-mono text-[11px] text-slate-100 whitespace-pre-wrap">
+                      {ocrResult.raw_text || '(matn topilmadi)'}
+                    </pre>
+                  </details>
+                </div>
+              )}
+            </div>
 
             <div className="mb-4 grid gap-4 md:grid-cols-2">
               <PhotoSlot

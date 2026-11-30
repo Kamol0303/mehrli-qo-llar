@@ -31,6 +31,8 @@ import {
 } from './server/telegramAuth';
 import { calculateMatchScore, getCoordsForUser, haversineKm } from './server/matching';
 import { attachYandexRoutes } from './server/yandexRoutes';
+import { attachAiRoutes } from './server/aiRoutes';
+import { aiBridge } from './server/aiBridge';
 import { sweepExpiredOffersAndLocations } from './server/matching';
 import { dispatchPushEvent, realtimeHub } from './server/realtime';
 import { redactCoordinatesFromLogPayload } from './server/privacyAndCoords';
@@ -3489,70 +3491,109 @@ export function buildApiRouter(db: AppDatabase) {
     res.json(state);
   });
 
-  // --- AI ENDPOINTS ---
-  router.get('/ai/status', (_req, res) => {
-    res.json({ live: false, provider: 'mock' });
-  });
+  // --- REAL AI/ML ENDPOINTS (XGBoost, Prophet, PyTorch LSTM, Tesseract OCR, local LLaMA) ---
+  attachAiRoutes(router, { db, getAuth, requireAuth });
 
-  router.post('/ai/employer/vacancy', (req, res) => {
-    const auth = requireAuth(req, res);
-    if (!auth) return;
-    const title = String(req.body?.title || req.body?.category || 'Vakansiya').slice(0, 120);
-    const desc = String(
-      req.body?.description || `${title} bo'yicha mas'uliyatli xodim talab qilinadi.`,
-    ).slice(0, 1000);
-    res.json({
-      text: `**${title}**\n\n${desc}\n\nVazifalar:\n- Belgilangan ishlarni sifatli va o'z vaqtida bajarish\n\nTaklif:\n- Qulay ish sharoiti va o'z vaqtida to'lov`,
-      provider: 'mock',
-    });
-  });
+  router.post(
+    '/ai/employer/vacancy',
+    asyncHandler(async (req, res) => {
+      const auth = requireAuth(req, res);
+      if (!auth) return;
+      const title = String(req.body?.title || req.body?.category || 'Xizmat').slice(0, 120);
+      const desc = String(req.body?.description || '').slice(0, 600);
+      const lang = String(req.body?.language || 'uz').slice(0, 2);
+      const out = await aiBridge.chatAssistant({
+        message: `Quyidagi xizmat uchun qisqa va aniq buyurtma tavsifi yoz: "${title}". Qo'shimcha: "${desc}".`,
+        lang,
+        user_id: auth.userId,
+        db_path: db.dbPath,
+      });
+      res.json({ text: String(out.reply || ''), provider: 'local_llama', model: out.model });
+    }),
+  );
 
-  router.post('/ai/employer/match', (req, res) => {
-    const auth = requireAuth(req, res);
-    if (!auth) return;
-    const limit = Math.min(50, Math.max(1, Number(req.body?.limit || 10)));
-    const workers = db
-      .listUsers()
-      .filter((u) => u.role === 'worker' && !u.isBlocked)
-      .slice(0, limit)
-      .map((u) => ({
-        uid: u.id,
-        firstName: u.firstName,
-        lastName: u.lastName,
-        fullName: u.fullName,
-        photoUrl: u.photoUrl,
-        phoneNumber: u.phoneNumber,
-        region: u.region,
-        district: u.district,
-        skills: u.skills,
-        experienceLevel: u.experienceLevel,
-        isVerified: u.isVerified,
-        rating: u.rating,
-        matchScore: 88,
-        matchedSkills: u.skills.slice(0, 2),
-      }));
-    res.json({ data: workers, total: workers.length, aiProvider: 'mock' });
-  });
+  router.post(
+    '/ai/employer/match',
+    asyncHandler(async (req, res) => {
+      const auth = requireAuth(req, res);
+      if (!auth) return;
+      const limit = Math.min(50, Math.max(1, Number(req.body?.limit || 10)));
+      const serviceType = String(req.body?.profession || req.body?.serviceType || 'house_cleaning');
+      const lat = Number.isFinite(Number(req.body?.lat)) ? Number(req.body?.lat) : 39.6542;
+      const lng = Number.isFinite(Number(req.body?.lng)) ? Number(req.body?.lng) : 66.9597;
+      const pred = await aiBridge.predictMatching({
+        service_type: serviceType,
+        lat,
+        lng,
+        limit,
+        db_path: db.dbPath,
+      });
+      const recs = Array.isArray(pred.recommendations)
+        ? (pred.recommendations as Array<Record<string, unknown>>)
+        : [];
+      const data = recs.map((r) => {
+        const u = db.getUserById(String(r.worker_id || ''));
+        return {
+          uid: String(r.worker_id || ''),
+          firstName: u?.firstName ?? null,
+          lastName: u?.lastName ?? null,
+          fullName: String(r.full_name || u?.fullName || ''),
+          photoUrl: u?.photoUrl ?? null,
+          phoneNumber: u?.phoneNumber ?? null,
+          region: u?.region ?? 'Samarqand viloyati',
+          district: String(r.district || u?.district || ''),
+          skills: Array.isArray(r.service_types) ? (r.service_types as string[]) : (u?.skills ?? []),
+          experienceLevel: u?.experienceLevel ?? null,
+          isVerified: Boolean(r.is_verified),
+          rating: Number(r.rating ?? 0),
+          matchScore: Number(r.match_score ?? 0),
+          distanceKm: Number(r.distance_km ?? 0),
+          matchedSkills: Array.isArray(r.service_types) ? (r.service_types as string[]).slice(0, 3) : [],
+        };
+      });
+      res.json({ data, total: data.length, aiProvider: 'xgboost', xgboostVersion: pred.xgboost_version });
+    }),
+  );
 
-  router.post('/ai/worker/resume', (req, res) => {
-    const auth = requireAuth(req, res);
-    if (!auth) return;
-    res.json({
-      text: "Rezyume bo'yicha tavsiyalar:\n- Qisqa professional tavsif qo'shing.\n- Kamida 3-5 ta asosiy ko'nikma kiriting.\n- Tajriba va sertifikatlarni to'ldiring.",
-      provider: 'mock',
-    });
-  });
+  router.post(
+    '/ai/worker/resume',
+    asyncHandler(async (req, res) => {
+      const auth = requireAuth(req, res);
+      if (!auth) return;
+      const lang = String(req.body?.language || 'uz').slice(0, 2);
+      const out = await aiBridge.chatAssistant({
+        message: 'Mening ishchi profilim va rezyumemni kuchaytirish uchun 3 ta amaliy maslahat ber.',
+        lang,
+        user_id: auth.userId,
+        db_path: db.dbPath,
+      });
+      res.json({ text: String(out.reply || ''), provider: 'local_llama', model: out.model });
+    }),
+  );
 
-  router.post('/ai/admin/risk-summary/:id', (req, res) => {
-    const auth = requireAuth(req, res);
-    if (!auth) return;
-    if (!isStaff(auth.role)) return res.status(403).json({ message: 'Faqat administratorlar uchun' });
-    res.json({
-      text: 'Maslahat xulosa (yakuniy qarorni inson qabul qiladi):\nYuqori darajadagi xavf aniqlanmadi.',
-      provider: 'mock',
-      advisory: true,
-    });
-  });
+  router.post(
+    '/ai/admin/risk-summary/:id',
+    asyncHandler(async (req, res) => {
+      const auth = requireAuth(req, res);
+      if (!auth) return;
+      if (!isStaff(auth.role)) return res.status(403).json({ message: 'Faqat administratorlar uchun' });
+      const targetUser = db.getUserById(req.params.id);
+      const report = await aiBridge.analyzeSafety({
+        custom_text: targetUser
+          ? `Foydalanuvchi ${targetUser.fullName}, blok=${targetUser.isBlocked ? 'ha' : 'yoq'}, qoidabuzarlik=${targetUser.violationCount}, sabab=${targetUser.blockReason || ''}`
+          : undefined,
+        source_type: 'user_audit',
+        db_path: db.dbPath,
+      });
+      const summary = (report.summary ?? {}) as Record<string, unknown>;
+      res.json({
+        text: `IsolationForest + XGBoost xavfsizlik tahlili: xavfli=${summary.xavfli ?? 0}, shubhali=${summary.shubhali ?? 0}, normal=${summary.normal ?? 0}.`,
+        provider: 'isolation_forest_xgboost',
+        advisory: true,
+        report,
+      });
+    }),
+  );
 
   // --- UPLOADS (persisted in SQLite, parsed from multipart/form-data, magic-byte verified & owner/staff scoped) ---
   router.post(
@@ -3773,6 +3814,10 @@ async function startServer() {
 
   app.listen(port, '0.0.0.0', () => {
     console.log(`Mehrli qo'llar server listening on http://0.0.0.0:${port}`);
+    // Pre-warm Python AI/ML FastAPI microservice in the background (loopback 127.0.0.1:8001)
+    void aiBridge.ensureRunning().catch((err) => {
+      console.warn('[AI Service] Startup warm-up deferred:', err instanceof Error ? err.message : String(err));
+    });
   });
 }
 
