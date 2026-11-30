@@ -22,6 +22,7 @@ import { api } from '../lib/api';
 interface ChatMsg {
   role: 'user' | 'assistant';
   content: string;
+  isError?: boolean;
   meta?: { latencyMs?: number };
 }
 
@@ -171,6 +172,7 @@ export default function ChatAssistant() {
     if (!clean || loading) return;
 
     const historyForApi = messages
+      .filter((m) => !m.isError)
       .slice(-6)
       .map((m) => ({ role: m.role, content: m.content }));
 
@@ -196,7 +198,7 @@ export default function ChatAssistant() {
       ]);
     } catch (err) {
       const errMsg = err instanceof Error && err.message ? err.message : copy.busy;
-      setMessages((prev) => [...prev, { role: 'assistant', content: errMsg }]);
+      setMessages((prev) => [...prev, { role: 'assistant', content: errMsg, isError: true }]);
     } finally {
       setLoading(false);
     }
@@ -327,7 +329,9 @@ export default function ChatAssistant() {
                   <div
                     className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
                       msg.role === 'assistant'
-                        ? 'rounded-tl-none bg-slate-800/90 border border-white/10 text-slate-100'
+                        ? msg.isError
+                          ? 'rounded-tl-none bg-amber-950/50 border border-amber-400/35 text-amber-100'
+                          : 'rounded-tl-none bg-slate-800/90 border border-white/10 text-slate-100'
                         : 'rounded-tr-none bg-[#1a7c78] text-white'
                     }`}
                   >

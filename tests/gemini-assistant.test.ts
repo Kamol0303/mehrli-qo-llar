@@ -6,20 +6,35 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { createApiApp } from '../server';
+import { AppDatabase } from '../server/db';
 import {
   buildConversationContents,
   buildPlatformSystemInstruction,
+  GeminiConfigError,
+  generateGeminiAssistantReply,
   getConfiguredGeminiApiKey,
   hasGeminiApiKey,
+  isGeminiAuthKeyError,
   isVertexExpressApiKey,
+  sanitizeGeminiApiKey,
 } from '../server/geminiAssistant';
 
-test('isVertexExpressApiKey detects AQ. Express keys vs AIza keys', () => {
+test('isVertexExpressApiKey detects AQ. Express keys vs AIza keys even when quoted', () => {
   assert.equal(isVertexExpressApiKey('AQ.sample_express_key'), true);
+  assert.equal(isVertexExpressApiKey('"AQ.sample_express_key"'), true);
   assert.equal(isVertexExpressApiKey('AIzaSySampleKey'), false);
 });
 
-test('Gemini assistant pure helpers format history, ignore leading model welcome, and ground stats', () => {
+test('sanitizeGeminiApiKey strips quotes, whitespace, prefixes, and rejects placeholders', () => {
+  assert.equal(sanitizeGeminiApiKey('  "AIzaSyTest123"  '), 'AIzaSyTest123');
+  assert.equal(sanitizeGeminiApiKey(" 'AQ.Ab8Test' "), 'AQ.Ab8Test');
+  assert.equal(sanitizeGeminiApiKey('GEMINI_API_KEY=AIzaSyPrefixed'), 'AIzaSyPrefixed');
+  assert.equal(sanitizeGeminiApiKey('Bearer AIzaSyBearer'), 'AIzaSyBearer');
+  assert.equal(sanitizeGeminiApiKey('  none  '), null);
+  assert.equal(sanitizeGeminiApiKey('your_api_key_here'), null);
+});
+
+test('Gemini assistant pure helpers format history, ignore leading model welcome, and reflect current Samarkand tariffs', () => {
   const contents = buildConversationContents(
     [
       { role: 'assistant', content: 'Assalomu alaykum! Welcome message.' },
@@ -43,6 +58,9 @@ test('Gemini assistant pure helpers format history, ignore leading model welcome
   });
   assert.ok(uzPrompt.includes('AI Yordamchi'));
   assert.ok(uzPrompt.includes('15–20'));
+  assert.ok(uzPrompt.includes('50,000–60,000'));
+  assert.ok(uzPrompt.includes('90,000–120,000'));
+  assert.ok(uzPrompt.includes('150,000–200,000'));
   assert.ok(uzPrompt.includes('verified_workers=18'));
   assert.ok(uzPrompt.includes('active_brigades=3'));
 
@@ -55,7 +73,7 @@ test('Gemini assistant pure helpers format history, ignore leading model welcome
   assert.ok(ruPrompt.includes('на русском'));
 });
 
-test('getConfiguredGeminiApiKey treats empty or "none" as unset', () => {
+test('getConfiguredGeminiApiKey treats empty or "none" as unset and strips quotes', () => {
   const prev = process.env.GEMINI_API_KEY;
   try {
     delete process.env.GEMINI_API_KEY;
@@ -66,10 +84,48 @@ test('getConfiguredGeminiApiKey treats empty or "none" as unset', () => {
     assert.equal(getConfiguredGeminiApiKey(), null);
     assert.equal(hasGeminiApiKey(), false);
 
-    process.env.GEMINI_API_KEY = 'test-key-placeholder';
+    process.env.GEMINI_API_KEY = '"test-key-placeholder"';
     assert.equal(getConfiguredGeminiApiKey(), 'test-key-placeholder');
     assert.equal(hasGeminiApiKey(), true);
   } finally {
+    if (prev === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prev;
+  }
+});
+
+test('generateGeminiAssistantReply short-circuits immediately on API_KEY_INVALID without retrying 3 models', async () => {
+  const prev = process.env.GEMINI_API_KEY;
+  const tempDir = mkdtempSync(join(tmpdir(), 'mq-gemini-shortcircuit-'));
+  const db = new AppDatabase(join(tempDir, 'sc.db'));
+  process.env.GEMINI_API_KEY = 'AIzaSyFakeInvalidKeyForTest';
+
+  let callCount = 0;
+  try {
+    await assert.rejects(
+      () =>
+        generateGeminiAssistantReply(
+          { message: 'Salom', lang: 'uz', db },
+          async () => {
+            callCount += 1;
+            const err = Object.assign(
+              new Error('{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}'),
+              { status: 400 },
+            );
+            throw err;
+          },
+        ),
+      (err: unknown) => {
+        assert.ok(err instanceof GeminiConfigError);
+        assert.equal(err.statusCode, 503);
+        assert.ok(err.message.includes('Settings > Secrets'));
+        return true;
+      },
+    );
+    assert.equal(callCount, 1, 'Expected only 1 API attempt before short-circuiting on API_KEY_INVALID');
+    assert.equal(isGeminiAuthKeyError(new Error('API key not valid')), true);
+  } finally {
+    db.close();
+    rmSync(tempDir, { recursive: true, force: true });
     if (prev === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = prev;
   }

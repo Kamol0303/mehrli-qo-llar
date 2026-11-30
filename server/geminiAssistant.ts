@@ -17,10 +17,34 @@ export interface GroundedPlatformStats {
   totalOrders: number;
 }
 
-export function getConfiguredGeminiApiKey(): string | null {
-  const key = process.env.GEMINI_API_KEY?.trim() || '';
-  if (!key || key.toLowerCase() === 'none') return null;
+export function sanitizeGeminiApiKey(raw?: string | null): string | null {
+  if (!raw) return null;
+  let key = raw.trim().replace(/^['"`]+|['"`]+$/g, '').trim();
+  if (key.toLowerCase().startsWith('gemini_api_key=')) {
+    key = key.slice('gemini_api_key='.length).trim().replace(/^['"`]+|['"`]+$/g, '').trim();
+  }
+  if (/^bearer\s+/i.test(key)) {
+    key = key.replace(/^bearer\s+/i, '').trim();
+  }
+  const lower = key.toLowerCase();
+  if (
+    !key ||
+    lower === 'none' ||
+    lower === 'null' ||
+    lower === 'undefined' ||
+    lower.startsWith('your_') ||
+    lower.startsWith('replace_')
+  ) {
+    return null;
+  }
   return key;
+}
+
+export function getConfiguredGeminiApiKey(): string | null {
+  return (
+    sanitizeGeminiApiKey(process.env.GEMINI_API_KEY) ??
+    sanitizeGeminiApiKey(process.env.GOOGLE_API_KEY)
+  );
 }
 
 export function hasGeminiApiKey(): boolean {
@@ -28,7 +52,7 @@ export function hasGeminiApiKey(): boolean {
 }
 
 export function isVertexExpressApiKey(apiKey: string): boolean {
-  return apiKey.trim().startsWith('AQ.');
+  return (sanitizeGeminiApiKey(apiKey) ?? '').startsWith('AQ.');
 }
 
 export function collectGroundedStats(db: AppDatabase): GroundedPlatformStats {
@@ -72,12 +96,12 @@ export function buildPlatformSystemInstruction(lang: string, stats: GroundedPlat
         : 'O‘zbek tilida (lotin yozuvida), qisqa, tushunarli va samimiy javob ber (2–5 jumla yoki qisqa bandlar).';
 
   return [
-    'You are "AI Yordamchi" (Mehrli Assistant), the 24/7 smart support assistant for the "Mehrli Qo‘llar" platform in Samarkand / Uzbekistan.',
+    'You are "AI Yordamchi" (Mehrli Assistant), the 24/7 smart support assistant for the "Mehrli Qo‘llar" platform in Uzbekistan.',
     languageGuide,
     'Platform facts you MUST rely on accurately:',
-    '- Purpose: Safe, map-first digital labor marketplace connecting KYC-verified women workers with households and organizations.',
+    '- Purpose: Safe, map-first digital labor marketplace connecting KYC-verified women workers with households and organizations across Uzbekistan.',
     '- 6 core services: Bola parvarishi (Childcare), Uy tozalash (House cleaning), Mehmonxona tozalash (Hotel cleaning), Chilla parvarishi (Postpartum care), Keksalar parvarishi (Elder care), Boshqa uy xizmatlari (Other home services — requires a short note of 3+ chars).',
-    '- Duration tariffs (base rates per worker): Soatlik (Hourly) = 50,000 so‘m, Yarim kun (Half day) = 180,000 so‘m, To‘liq kun (Full day) = 320,000 so‘m.',
+    '- Duration tariffs (base daily market rates per worker): Soatlik (Hourly) = 50,000–60,000 so‘m, Yarim kun (Half day) = 90,000–120,000 so‘m (e.g. Uy tozalash 100,000 so‘m), To‘liq kun (Full day) = 150,000–200,000 so‘m (e.g. Uy tozalash 170,000 so‘m). Users can also enter a custom price ("Ixtiyoriy narx") starting from at least 50,000 so‘m.',
     '- Brigade (Guruh) mode: Users can switch between "Yakka ishchi" (Single worker) and "Brigada (Guruh)" on the home map to call an organized brigade of 15–20 (or configured) workers. Total brigade price scales by worker count; verified brigade leaders accept and coordinate the team.',
     '- Authentication: Simple +998 phone number and password registration/login with persistent device session and optional 4-digit PIN lock.',
     '- Worker KYC: Workers upload an ID/passport photo and a live selfie on the Verification page. Super Admin reviews and verifies them before they can go online.',
@@ -121,6 +145,64 @@ export class GeminiConfigError extends Error {
   }
 }
 
+export function isGeminiAuthKeyError(err: unknown): boolean {
+  const raw = err instanceof Error ? err.message : String(err ?? '');
+  const lower = raw.toLowerCase();
+  const status =
+    err && typeof err === 'object' && 'status' in err
+      ? String((err as { status: unknown }).status)
+      : '';
+  return (
+    lower.includes('api_key_invalid') ||
+    lower.includes('api key not valid') ||
+    (lower.includes('invalid_argument') && lower.includes('api key')) ||
+    lower.includes('permission_denied') ||
+    status === '401' ||
+    status === '403' ||
+    lower.includes('"code":401') ||
+    lower.includes('"code":403')
+  );
+}
+
+export interface GeminiAttempt {
+  vertexai: boolean;
+  model: string;
+  useThinkingConfig: boolean;
+}
+
+export function getAssistantAttempts(apiKey: string): GeminiAttempt[] {
+  // AQ.* keys are Google Cloud / Vertex AI Express API keys; AIza* keys use Gemini Developer API.
+  if (isVertexExpressApiKey(apiKey)) {
+    return [
+      { vertexai: true, model: GEMINI_VERTEX_COMPAT_MODEL, useThinkingConfig: false },
+      { vertexai: true, model: GEMINI_ASSISTANT_MODEL, useThinkingConfig: true },
+      { vertexai: true, model: GEMINI_EXPRESS_FALLBACK_MODEL, useThinkingConfig: true },
+      { vertexai: false, model: GEMINI_ASSISTANT_MODEL, useThinkingConfig: true },
+    ];
+  }
+  return [
+    { vertexai: false, model: GEMINI_ASSISTANT_MODEL, useThinkingConfig: true },
+    { vertexai: false, model: GEMINI_EXPRESS_FALLBACK_MODEL, useThinkingConfig: true },
+    { vertexai: false, model: GEMINI_VERTEX_COMPAT_MODEL, useThinkingConfig: false },
+  ];
+}
+
+export type GeminiCallerFn = (params: {
+  apiKey: string;
+  vertexai: boolean;
+  model: string;
+  contents: Content[];
+  systemInstruction: string;
+  useThinkingConfig: boolean;
+}) => Promise<{
+  text?: string;
+  usageMetadata?: {
+    promptTokenCount?: number;
+    candidatesTokenCount?: number;
+    totalTokenCount?: number;
+  };
+}>;
+
 async function callGeminiOnce(params: {
   apiKey: string;
   vertexai: boolean;
@@ -130,8 +212,8 @@ async function callGeminiOnce(params: {
   useThinkingConfig: boolean;
 }) {
   const ai = new GoogleGenAI({
-    vertexai: params.vertexai,
     apiKey: params.apiKey,
+    ...(params.vertexai ? { vertexai: true } : {}),
     httpOptions: {
       headers: {
         'User-Agent': 'aistudio-build',
@@ -153,12 +235,15 @@ async function callGeminiOnce(params: {
   });
 }
 
-export async function generateGeminiAssistantReply(params: {
-  message: string;
-  lang: string;
-  history?: AssistantHistoryItem[];
-  db: AppDatabase;
-}): Promise<{
+export async function generateGeminiAssistantReply(
+  params: {
+    message: string;
+    lang: string;
+    history?: AssistantHistoryItem[];
+    db: AppDatabase;
+  },
+  caller: GeminiCallerFn = callGeminiOnce,
+): Promise<{
   engine: string;
   model: string;
   lang: string;
@@ -172,10 +257,10 @@ export async function generateGeminiAssistantReply(params: {
   if (!apiKey) {
     throw new GeminiConfigError(
       params.lang === 'ru'
-        ? 'Ключ GEMINI_API_KEY не настроен на сервере. Проверьте раздел Settings > Secrets.'
+        ? 'Ключ GEMINI_API_KEY не настроен на сервере. Укажите действительный ключ Gemini API (AIza...) в Settings > Secrets.'
         : params.lang === 'en'
-          ? 'GEMINI_API_KEY is not configured on the server. Please check Settings > Secrets.'
-          : 'AI Yordamchi uchun serverda GEMINI_API_KEY ulanmagan. Settings > Secrets bo‘limidan API kalitni tekshiring.',
+          ? 'GEMINI_API_KEY is not configured on the server. Please set a valid Gemini API key (AIza...) in Settings > Secrets.'
+          : 'AI Yordamchi uchun serverda GEMINI_API_KEY ulanmagan. Settings > Secrets bo‘limiga Google AI Studio API kalitini (AIza...) kiriting.',
       503,
     );
   }
@@ -184,30 +269,21 @@ export async function generateGeminiAssistantReply(params: {
   const stats = collectGroundedStats(params.db);
   const systemInstruction = buildPlatformSystemInstruction(params.lang, stats);
   const contents = buildConversationContents(params.history, params.message);
-
-  // AQ.* keys are Google Cloud / Vertex AI Express API keys; AIza* keys use Gemini Developer API.
-  const primaryVertex = isVertexExpressApiKey(apiKey);
-  const attempts: Array<{ vertexai: boolean; model: string; useThinkingConfig: boolean }> = primaryVertex
-    ? [
-        { vertexai: true, model: GEMINI_ASSISTANT_MODEL, useThinkingConfig: true },
-        { vertexai: true, model: GEMINI_VERTEX_COMPAT_MODEL, useThinkingConfig: false },
-        { vertexai: true, model: GEMINI_EXPRESS_FALLBACK_MODEL, useThinkingConfig: true },
-        { vertexai: false, model: GEMINI_ASSISTANT_MODEL, useThinkingConfig: true },
-      ]
-    : [
-        { vertexai: false, model: GEMINI_ASSISTANT_MODEL, useThinkingConfig: true },
-        { vertexai: false, model: GEMINI_EXPRESS_FALLBACK_MODEL, useThinkingConfig: true },
-        { vertexai: false, model: GEMINI_VERTEX_COMPAT_MODEL, useThinkingConfig: false },
-      ];
+  const attempts = getAssistantAttempts(apiKey);
 
   let lastErr: unknown = null;
   let usedModel = GEMINI_ASSISTANT_MODEL;
-  let response: Awaited<ReturnType<typeof callGeminiOnce>> | null = null;
+  let response: Awaited<ReturnType<GeminiCallerFn>> | null = null;
+  const authRejectedModes = new Set<boolean>();
 
   for (const attempt of attempts) {
+    // Never spam the API across multiple models in the same mode once the key itself was rejected.
+    if (authRejectedModes.has(attempt.vertexai)) {
+      continue;
+    }
     try {
       usedModel = attempt.model;
-      response = await callGeminiOnce({
+      response = await caller({
         apiKey,
         vertexai: attempt.vertexai,
         model: attempt.model,
@@ -219,11 +295,9 @@ export async function generateGeminiAssistantReply(params: {
       break;
     } catch (err) {
       lastErr = err;
-      const msg = err instanceof Error ? err.message : String(err);
-      console.error(
-        `[Gemini Assistant] attempt failed (vertexai=${attempt.vertexai}, model=${attempt.model}):`,
-        msg.slice(0, 300),
-      );
+      if (isGeminiAuthKeyError(err)) {
+        authRejectedModes.add(attempt.vertexai);
+      }
     }
   }
 
@@ -234,23 +308,21 @@ export async function generateGeminiAssistantReply(params: {
       lastErr && typeof lastErr === 'object' && 'status' in lastErr
         ? String((lastErr as { status: unknown }).status)
         : '';
-    if (
-      lower.includes('api_key_invalid') ||
-      lower.includes('api key not valid') ||
-      lower.includes('permission_denied') ||
-      lower.includes('403') ||
-      lower.includes('401')
-    ) {
+    if (isGeminiAuthKeyError(lastErr)) {
+      console.warn(
+        `[Gemini Assistant] GEMINI_API_KEY rejected (${errStatus || '400/403'}). Update GEMINI_API_KEY in Settings > Secrets.`,
+      );
       throw new GeminiConfigError(
         params.lang === 'ru'
-          ? `Недействительный GEMINI_API_KEY (${errStatus || '403'}). Проверьте ключ в Settings > Secrets.`
+          ? `Ключ GEMINI_API_KEY недействителен или нет доступа (${errStatus || '400'}). Укажите действующий ключ Gemini API (AIza...) в Settings > Secrets.`
           : params.lang === 'en'
-            ? `Invalid GEMINI_API_KEY (${errStatus || '403'}). Please verify the key in Settings > Secrets.`
-            : `GEMINI_API_KEY noto‘g‘ri yoki ruxsati yo‘q (${errStatus || '403'}). Settings > Secrets bo‘limidan kalitni tekshiring.`,
+            ? `GEMINI_API_KEY is invalid or unauthorized (${errStatus || '400'}). Please set a valid Gemini API key (AIza...) in Settings > Secrets.`
+            : `GEMINI_API_KEY yaroqsiz yoki ruxsati yo‘q (${errStatus || '400'}). Settings > Secrets bo‘limiga Google AI Studio’dan olingan haqiqiy API kalitni (AIza...) kiriting.`,
         503,
       );
     }
     if (lower.includes('resource_exhausted') || lower.includes('429') || lower.includes('quota')) {
+      console.warn('[Gemini Assistant] Gemini API quota exhausted (429).');
       throw new GeminiConfigError(
         params.lang === 'ru'
           ? 'Превышена квота Gemini API. Попробуйте чуть позже или проверьте Settings > Secrets.'
@@ -260,6 +332,7 @@ export async function generateGeminiAssistantReply(params: {
         429,
       );
     }
+    console.warn(`[Gemini Assistant] upstream request failed (${usedModel}):`, raw.slice(0, 200));
     throw lastErr instanceof Error ? lastErr : new Error(raw);
   }
 
