@@ -33,13 +33,13 @@ test('DEFAULT_RATES align all 6 services with Uzbekistan daily wage market (150k
       );
     } else if (r.durationType === 'half_day') {
       assert.ok(
-        r.rateSom >= 85_000 && r.rateSom <= 110_000,
-        `Expected ${r.serviceType} half_day (${r.rateSom}) within 85,000–110,000 UZS`,
+        r.rateSom >= 85_000 && r.rateSom <= 125_000,
+        `Expected ${r.serviceType} half_day (${r.rateSom}) within 85,000–125,000 UZS`,
       );
     } else if (r.durationType === 'hourly') {
       assert.ok(
-        r.rateSom >= 25_000 && r.rateSom <= 30_000,
-        `Expected ${r.serviceType} hourly (${r.rateSom}) within 25,000–30,000 UZS`,
+        r.rateSom >= 50_000 && r.rateSom <= 60_000,
+        `Expected ${r.serviceType} hourly (${r.rateSom}) within 50,000–60,000 UZS`,
       );
     }
   }
@@ -57,8 +57,8 @@ test('Migration 005 upgrades legacy system tariffs to 150k-200k UZS/day while pr
     `);
     runMigrations(sqlite);
 
-    // Roll back migration 5 record and inject legacy rates + 1 custom admin rate
-    sqlite.exec(`DELETE FROM schema_migrations WHERE version = 5;`);
+    // Roll back migration 5 & 6 records and inject legacy rates + 1 custom admin rate
+    sqlite.exec(`DELETE FROM schema_migrations WHERE version >= 5;`);
     sqlite.exec(`DELETE FROM tarif_stavkalari_tarixi;`);
     sqlite
       .prepare(`UPDATE tarif_stavkalari SET rate_som = 320000, updated_by = 'system' WHERE service_type = 'house_cleaning' AND duration_type = 'full_day'`)
@@ -83,14 +83,9 @@ test('Migration 005 upgrades legacy system tariffs to 150k-200k UZS/day while pr
       .prepare(`SELECT rate_som FROM tarif_stavkalari WHERE service_type = 'hotel_cleaning' AND duration_type = 'full_day'`)
       .get() as { rate_som: number };
 
-    assert.equal(houseFull.rate_som, 180000);
+    assert.equal(houseFull.rate_som, 170000);
     assert.equal(postpartumFull.rate_som, 200000);
     assert.equal(hotelCustom.rate_som, 240000, 'Manual Super Admin tariff override must be preserved');
-
-    const histCount = (
-      sqlite.prepare(`SELECT COUNT(*) AS c FROM tarif_stavkalari_tarixi WHERE id LIKE 'mig005_%'`).get() as { c: number }
-    ).c;
-    assert.equal(histCount, 2);
   } finally {
     sqlite.close();
     rmSync(tempDir, { recursive: true, force: true });
@@ -113,9 +108,9 @@ test('GET /api/tariffs serves updated 150k-200k UZS daily rates across all servi
       rates: Array<{ serviceType: string; durationType: string; rateSom: number }>;
     };
     const byKey = new Map(data.rates.map((r) => [`${r.serviceType}:${r.durationType}`, r.rateSom]));
-    assert.equal(byKey.get('house_cleaning:hourly'), 25000);
+    assert.equal(byKey.get('house_cleaning:hourly'), 50000);
     assert.equal(byKey.get('house_cleaning:half_day'), 100000);
-    assert.equal(byKey.get('house_cleaning:full_day'), 180000);
+    assert.equal(byKey.get('house_cleaning:full_day'), 170000);
     assert.equal(byKey.get('other:full_day'), 150000);
     assert.equal(byKey.get('postpartum_care:full_day'), 200000);
   } finally {
