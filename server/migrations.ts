@@ -7,7 +7,7 @@ export interface MigrationDef {
   down: (sqlite: DatabaseSync) => void;
 }
 
-const DEFAULT_RATES: Array<{ serviceType: string; durationType: string; rateSom: number }> = [
+export const DEFAULT_RATES: Array<{ serviceType: string; durationType: string; rateSom: number }> = [
   // hourly / half_day / full_day across 6 Yandex-mapped services
   { serviceType: 'childcare', durationType: 'hourly', rateSom: 50000 },
   { serviceType: 'childcare', durationType: 'half_day', rateSom: 90000 },

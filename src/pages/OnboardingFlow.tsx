@@ -24,6 +24,9 @@ import {
   UserCheck,
   UserPlus,
   AlertTriangle,
+  ArrowLeft,
+  CreditCard,
+  KeyRound,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { authService } from '../lib/authService';
@@ -64,10 +67,11 @@ export default function OnboardingFlow() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  // Password & Phone Auth States
+  // Password, Phone & JSHSHIR Auth States
   const [authMode, setAuthMode] = useState<'login' | 'register'>(() => {
     return search.get('mode') === 'register' ? 'register' : 'login';
   });
+  const [identifierMode, setIdentifierMode] = useState<'phone' | 'jshshir'>('phone');
   const [loginPhone, setLoginPhone] = useState(() => {
     try {
       return localStorage.getItem('mq_saved_phone') || '+998';
@@ -75,9 +79,24 @@ export default function OnboardingFlow() {
       return '+998';
     }
   });
+  const [loginJshshir, setLoginJshshir] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+
+  // First-time activation state for pre-seeded workers (Contacts & Toyloq lists)
+  const [activationInfo, setActivationInfo] = useState<{
+    identifier: string;
+    fullName: string;
+    hasPhone: boolean;
+    district?: string | null;
+    neighborhood?: string | null;
+    attachedOrg?: string | null;
+  } | null>(null);
+  const [activationPhone, setActivationPhone] = useState('+998');
+  const [activationPassword, setActivationPassword] = useState('');
+  const [activationConfirmPassword, setActivationConfirmPassword] = useState('');
+  const [showActivationPassword, setShowActivationPassword] = useState(false);
 
   // Registration Form State
   const [regPhone, setRegPhone] = useState('+998');
@@ -127,7 +146,7 @@ export default function OnboardingFlow() {
     }
 
     // Decide resume step for partially onboarded account
-    if (!profile.phoneNumber) {
+    if (!profile.phoneNumber && !profile.jshshir) {
       setStep('phone');
     } else if (!profile.permissionsAcknowledged) {
       setStep('role');
@@ -164,7 +183,7 @@ export default function OnboardingFlow() {
     } catch {
       /* ignore */
     }
-    setStep(user ? (profile?.phoneNumber ? 'role' : 'phone') : 'login');
+    setStep(user ? (profile?.phoneNumber || profile?.jshshir ? 'role' : 'phone') : 'login');
   };
 
   const formatUzPhone = (val: string) => {
@@ -176,12 +195,116 @@ export default function OnboardingFlow() {
     return digits ? `+998${digits}` : '+998';
   };
 
+  const getLoginIdentifier = (): { ok: boolean; value: string; errorMsg?: string } => {
+    if (identifierMode === 'jshshir') {
+      const digits = loginJshshir.replace(/\D/g, '');
+      if (digits.length < 14 || digits.length > 15) {
+        return { ok: false, value: digits, errorMsg: t('auth.err_jshshir_format') };
+      }
+      return { ok: true, value: digits };
+    }
+    const normalized = authService.normalizePhoneNumber(loginPhone);
+    if (!/^\+998\d{9}$/.test(normalized)) {
+      return { ok: false, value: normalized, errorMsg: t('auth.err_phone_format') };
+    }
+    return { ok: true, value: normalized };
+  };
+
+  const handleWorkerLookup = async () => {
+    setError('');
+    const idCheck = getLoginIdentifier();
+    if (!idCheck.ok) {
+      setError(idCheck.errorMsg || t('auth.err_phone_format'));
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await authService.workerLookup(idCheck.value);
+      if (res.found && res.needsActivation) {
+        setActivationInfo({
+          identifier: idCheck.value,
+          fullName: res.fullName || '',
+          hasPhone: Boolean(res.hasPhone),
+          district: res.district ?? null,
+          neighborhood: res.neighborhood ?? null,
+          attachedOrg: res.attachedOrg ?? null,
+        });
+        setActivationPhone('+998');
+        setActivationPassword('');
+        setActivationConfirmPassword('');
+        return;
+      }
+      if (res.found && !res.needsActivation) {
+        setError(t('auth.already_activated_hint'));
+        return;
+      }
+      setError(res.message || t('auth.worker_not_in_list'));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('auth.worker_not_in_list'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleActivateWorker = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activationInfo) return;
+    setError('');
+
+    if (activationPassword.length < 8) {
+      setError(t('auth.err_password_min_8'));
+      return;
+    }
+    if (activationPassword !== activationConfirmPassword) {
+      setError(t('auth.err_passwords_match'));
+      return;
+    }
+
+    let optionalPhone: string | undefined;
+    const rawOptDigits = activationPhone.replace(/\D/g, '');
+    if (!activationInfo.hasPhone && rawOptDigits.length > 3) {
+      const normalizedOpt = authService.normalizePhoneNumber(activationPhone);
+      if (!/^\+998\d{9}$/.test(normalizedOpt)) {
+        setError(t('auth.err_phone_format'));
+        return;
+      }
+      optionalPhone = normalizedOpt;
+    }
+
+    setBusy(true);
+    try {
+      const result = await authService.activateWorker({
+        identifier: activationInfo.identifier,
+        password: activationPassword,
+        phoneNumber: optionalPhone,
+      });
+      if (!result.success || !result.profile) {
+        setError(result.error || t('auth.err_login_failed'));
+        return;
+      }
+      if (rememberMe && result.profile.phoneNumber) {
+        try {
+          localStorage.setItem('mq_saved_phone', result.profile.phoneNumber);
+        } catch {
+          /* ignore */
+        }
+      }
+      setActivationInfo(null);
+      setAuthProfile(result.profile);
+      navigate('/xarita', { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('auth.err_login_failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const normalized = authService.normalizePhoneNumber(loginPhone);
-    if (!/^\+998\d{9}$/.test(normalized)) {
-      setError(t('auth.err_phone_format'));
+    const idCheck = getLoginIdentifier();
+    if (!idCheck.ok) {
+      setError(idCheck.errorMsg || t('auth.err_phone_format'));
       return;
     }
     if (!loginPassword) {
@@ -195,14 +318,28 @@ export default function OnboardingFlow() {
 
     setBusy(true);
     try {
-      const result = await authService.loginWithPassword(normalized, loginPassword);
+      const result = await authService.loginWithPassword(idCheck.value, loginPassword);
       if (!result.success || !result.profile) {
+        if (result.needsActivation) {
+          setActivationInfo({
+            identifier: idCheck.value,
+            fullName: result.fullName || '',
+            hasPhone: Boolean(result.hasPhone),
+            district: result.district ?? null,
+            neighborhood: result.neighborhood ?? null,
+          });
+          setActivationPhone('+998');
+          setActivationPassword(loginPassword);
+          setActivationConfirmPassword('');
+          setError('');
+          return;
+        }
         setError(result.error ? t(result.error, { defaultValue: result.error }) : t('auth.err_invalid_credentials'));
         return;
       }
-      if (rememberMe) {
+      if (rememberMe && identifierMode === 'phone') {
         try {
-          localStorage.setItem('mq_saved_phone', normalized);
+          localStorage.setItem('mq_saved_phone', idCheck.value);
         } catch {
           /* ignore */
         }
@@ -559,88 +696,254 @@ export default function OnboardingFlow() {
               </button>
             </div>
 
-            {/* LOGIN FORM */}
+            {/* LOGIN OR FIRST-TIME ACTIVATION FORM */}
             {authMode === 'login' ? (
-              <form onSubmit={handlePasswordLogin} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-muted-foreground block">
-                    {t('auth.enter_phone')}
-                  </label>
-                  <div className="relative">
-                    <Phone className="w-4 h-4 text-muted-foreground absolute left-4 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="tel"
-                      value={loginPhone}
-                      onChange={(e) => setLoginPhone(formatUzPhone(e.target.value))}
-                      placeholder="+998 90 123 45 67"
-                      autoComplete="username tel"
-                      className="w-full min-h-[48px] pl-11 pr-4 py-3 rounded-2xl border border-border bg-background text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-primary"
-                      required
-                    />
+              activationInfo ? (
+                <form onSubmit={handleActivateWorker} className="space-y-4">
+                  <div className="rounded-2xl border border-[#1a7c78]/30 bg-[#1a7c78]/10 p-4 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#1a7c78]">
+                        {t('auth.activation_badge')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => { setActivationInfo(null); setError(''); }}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        {t('auth.back')}
+                      </button>
+                    </div>
+                    <p className="text-base font-black text-foreground">{activationInfo.fullName}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {[activationInfo.district, activationInfo.neighborhood].filter(Boolean).join(' · ')}
+                    </p>
+                    {activationInfo.attachedOrg && (
+                      <p className="text-[11px] font-medium text-foreground/80">
+                        {activationInfo.attachedOrg}
+                      </p>
+                    )}
                   </div>
-                </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-muted-foreground block">
-                    {t('auth.enter_password')}
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-muted-foreground absolute left-4 top-1/2 -translate-y-1/2" />
-                    <input
-                      type={showLoginPassword ? 'text' : 'password'}
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder={t('auth.enter_password_placeholder')}
-                      autoComplete="current-password"
-                      className="w-full min-h-[48px] pl-11 pr-11 py-3 rounded-2xl border border-border bg-background text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary"
-                      required
-                    />
+                  {!activationInfo.hasPhone && (
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-muted-foreground block">
+                        {t('auth.optional_phone_label')}
+                      </label>
+                      <div className="relative">
+                        <Phone className="w-4 h-4 text-muted-foreground absolute left-4 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="tel"
+                          value={activationPhone}
+                          onChange={(e) => setActivationPhone(formatUzPhone(e.target.value))}
+                          placeholder="+998 90 123 45 67"
+                          className="w-full min-h-[48px] pl-11 pr-4 py-3 rounded-2xl border border-border bg-background text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-primary"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-muted-foreground block">
+                      {t('auth.enter_password_reg')}
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-muted-foreground absolute left-4 top-1/2 -translate-y-1/2" />
+                      <input
+                        type={showActivationPassword ? 'text' : 'password'}
+                        value={activationPassword}
+                        onChange={(e) => setActivationPassword(e.target.value)}
+                        placeholder={t('auth.enter_password_placeholder')}
+                        autoComplete="new-password"
+                        className="w-full min-h-[48px] pl-11 pr-11 py-3 rounded-2xl border border-border bg-background text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary"
+                        required
+                        minLength={8}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowActivationPassword((v) => !v)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 cursor-pointer"
+                        tabIndex={-1}
+                        aria-label={showActivationPassword ? t('auth.hide_password') : t('auth.show_password')}
+                      >
+                        {showActivationPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-muted-foreground block">
+                      {t('auth.confirm_password')}
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-muted-foreground absolute left-4 top-1/2 -translate-y-1/2" />
+                      <input
+                        type={showActivationPassword ? 'text' : 'password'}
+                        value={activationConfirmPassword}
+                        onChange={(e) => setActivationConfirmPassword(e.target.value)}
+                        placeholder={t('auth.confirm_password_placeholder')}
+                        autoComplete="new-password"
+                        className="w-full min-h-[48px] pl-11 pr-4 py-3 rounded-2xl border border-border bg-background text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary"
+                        required
+                        minLength={8}
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full min-h-[52px] flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#1a7c78] hover:bg-[#156865] text-white font-extrabold text-sm shadow-lg shadow-[#1a7c78]/25 transition-all disabled:opacity-60 cursor-pointer"
+                  >
+                    {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <KeyRound className="w-5 h-5" />}
+                    <span>{busy ? t('auth.saving') : t('auth.activate_and_login')}</span>
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handlePasswordLogin} className="space-y-4">
+                  {/* Identifier type switch: Telefon raqami / JSHSHIR */}
+                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-secondary/70 rounded-xl border border-border/60">
                     <button
                       type="button"
-                      onClick={() => setShowLoginPassword((v) => !v)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 cursor-pointer"
-                      tabIndex={-1}
-                      aria-label={showLoginPassword ? t('auth.hide_password') : t('auth.show_password')}
+                      onClick={() => { setIdentifierMode('phone'); setError(''); }}
+                      className={`min-h-[38px] flex items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        identifierMode === 'phone'
+                          ? 'bg-card text-foreground shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
                     >
-                      {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>{t('auth.identifier_phone')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setIdentifierMode('jshshir'); setError(''); }}
+                      className={`min-h-[38px] flex items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        identifierMode === 'jshshir'
+                          ? 'bg-card text-foreground shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>{t('auth.identifier_jshshir')}</span>
                     </button>
                   </div>
-                </div>
 
-                {/* Remember me checkbox */}
-                <div className="flex items-center justify-between pt-0.5">
-                  <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 rounded text-primary focus:ring-primary border-border cursor-pointer accent-[#1a7c78]"
-                    />
-                    <span className="text-xs font-medium text-foreground">
-                      {t('auth.remember_device')}
-                    </span>
-                  </label>
-                </div>
+                  {identifierMode === 'phone' ? (
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-muted-foreground block">
+                        {t('auth.enter_phone')}
+                      </label>
+                      <div className="relative">
+                        <Phone className="w-4 h-4 text-muted-foreground absolute left-4 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="tel"
+                          value={loginPhone}
+                          onChange={(e) => setLoginPhone(formatUzPhone(e.target.value))}
+                          placeholder="+998 90 123 45 67"
+                          autoComplete="username tel"
+                          className="w-full min-h-[48px] pl-11 pr-4 py-3 rounded-2xl border border-border bg-background text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-primary"
+                          required
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-muted-foreground block">
+                        {t('auth.enter_jshshir')}
+                      </label>
+                      <div className="relative">
+                        <CreditCard className="w-4 h-4 text-muted-foreground absolute left-4 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={loginJshshir}
+                          onChange={(e) => setLoginJshshir(e.target.value.replace(/\D/g, '').slice(0, 15))}
+                          placeholder="12345678901234"
+                          className="w-full min-h-[48px] pl-11 pr-4 py-3 rounded-2xl border border-border bg-background text-sm font-semibold tabular-nums tracking-wider focus:outline-none focus:ring-2 focus:ring-primary"
+                          required
+                        />
+                      </div>
+                    </div>
+                  )}
 
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="w-full min-h-[52px] flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#102833] hover:bg-[#0c1f28] text-white font-extrabold text-sm shadow-lg shadow-[#102833]/20 transition-all disabled:opacity-60 cursor-pointer"
-                >
-                  {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <LogIn className="w-5 h-5" />}
-                  <span>{busy ? t('auth.logging_in') : t('auth.login_mode_tab')}</span>
-                </button>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-muted-foreground block">
+                      {t('auth.enter_password')}
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-muted-foreground absolute left-4 top-1/2 -translate-y-1/2" />
+                      <input
+                        type={showLoginPassword ? 'text' : 'password'}
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                        placeholder={t('auth.enter_password_placeholder')}
+                        autoComplete="current-password"
+                        className="w-full min-h-[48px] pl-11 pr-11 py-3 rounded-2xl border border-border bg-background text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowLoginPassword((v) => !v)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 cursor-pointer"
+                        tabIndex={-1}
+                        aria-label={showLoginPassword ? t('auth.hide_password') : t('auth.show_password')}
+                      >
+                        {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
 
-                <div className="text-center pt-1">
+                  {/* Remember me checkbox */}
+                  <div className="flex items-center justify-between pt-0.5">
+                    <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={rememberMe}
+                        onChange={(e) => setRememberMe(e.target.checked)}
+                        className="w-4 h-4 rounded text-primary focus:ring-primary border-border cursor-pointer accent-[#1a7c78]"
+                      />
+                      <span className="text-xs font-medium text-foreground">
+                        {t('auth.remember_device')}
+                      </span>
+                    </label>
+                  </div>
+
                   <button
-                    type="button"
-                    onClick={() => { setAuthMode('register'); setError(''); }}
-                    className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                    type="submit"
+                    disabled={busy}
+                    className="w-full min-h-[52px] flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#102833] hover:bg-[#0c1f28] text-white font-extrabold text-sm shadow-lg shadow-[#102833]/20 transition-all disabled:opacity-60 cursor-pointer"
                   >
-                    {t('auth.dont_have_account_register')}
+                    {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <LogIn className="w-5 h-5" />}
+                    <span>{busy ? t('auth.logging_in') : t('auth.login_mode_tab')}</span>
                   </button>
-                </div>
-              </form>
+
+                  <div className="rounded-2xl border border-[#c6a15b]/40 bg-[#c6a15b]/10 p-3 space-y-2">
+                    <p className="text-[11px] font-semibold text-foreground/80 leading-snug">
+                      {t('auth.preseeded_worker_hint')}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleWorkerLookup()}
+                      className="w-full min-h-[40px] flex items-center justify-center gap-2 rounded-xl border border-[#1a7c78] bg-card px-3 py-2 text-xs font-extrabold text-[#1a7c78] hover:bg-[#1a7c78]/10 transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>{t('auth.first_login_check_btn')}</span>
+                    </button>
+                  </div>
+
+                  <div className="text-center pt-1">
+                    <button
+                      type="button"
+                      onClick={() => { setAuthMode('register'); setError(''); }}
+                      className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                    >
+                      {t('auth.dont_have_account_register')}
+                    </button>
+                  </div>
+                </form>
+              )
             ) : (
               /* REGISTRATION FORM */
               <form onSubmit={handlePasswordRegister} className="space-y-4">

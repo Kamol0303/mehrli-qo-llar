@@ -2,7 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import type { AppDatabase, UserRole } from './db';
-import { makeUser, nowIso, normalizeEmail, normalizePhone, splitName } from './db';
+import { loadToyloqSverkaSummary, makeUser, nowIso, normalizeEmail, normalizePhone, splitName } from './db';
 import {
   YANDEX_DURATION_TYPES,
   YANDEX_SERVICE_TYPES,
@@ -2024,6 +2024,7 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
       .filter((u) => u.role === 'worker')
       .map((u) => {
         const st = states.get(u.id);
+        const piObj = u.personalInfo && typeof u.personalInfo === 'object' ? (u.personalInfo as Record<string, unknown>) : null;
         return {
           uid: u.id,
           fullName: u.fullName,
@@ -2031,6 +2032,13 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
           phoneNumber: u.phoneNumber,
           region: u.region,
           district: u.district,
+          neighborhood: u.neighborhood,
+          jshshir: u.jshshir || (piObj?.jshshir ? String(piObj.jshshir) : null),
+          employmentStatus: u.employmentStatus || (piObj?.employmentStatus ? String(piObj.employmentStatus) : null),
+          attachedOrg: u.attachedOrg || (piObj?.attachedOrg ? String(piObj.attachedOrg) : null),
+          listSource: u.listSource || (piObj?.listSource ? String(piObj.listSource) : null),
+          sourceIndex: u.sourceIndex ?? null,
+          hasPassword: Boolean(u.passwordHash),
           profession: u.profession,
           skills: u.skills,
           bio: u.bio,
@@ -2062,7 +2070,7 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
   router.get('/admin/workers', (req, res) => {
     const auth = requireSuperAdmin(req, res);
     if (!auth) return;
-    res.json({ workers: collectAdminWorkers() });
+    res.json({ workers: collectAdminWorkers(), sverka: loadToyloqSverkaSummary() });
   });
 
   router.get('/admin/workers/export', async (req, res) => {
@@ -2198,6 +2206,10 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
 
       const profession = body.profession ? String(body.profession).trim().slice(0, 120) : null;
       const district = body.district ? String(body.district).trim().slice(0, 80) : 'samarkand_city';
+      const neighborhood = body.neighborhood ? String(body.neighborhood).trim().slice(0, 120) : null;
+      const jshshir = body.jshshir ? String(body.jshshir).replace(/\D/g, '').slice(0, 20) || null : null;
+      const employmentStatus = body.employmentStatus ? String(body.employmentStatus).trim().slice(0, 120) : null;
+      const attachedOrg = body.attachedOrg ? String(body.attachedOrg).trim().slice(0, 180) : null;
       const region = body.region ? String(body.region).trim().slice(0, 80) : 'Samarqand viloyati';
       const companyName =
         role === 'employer' && body.companyName
@@ -2217,6 +2229,11 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
         role,
         region,
         district,
+        neighborhood,
+        jshshir,
+        employmentStatus,
+        attachedOrg,
+        listSource: 'manual',
         profession: role === 'worker' ? profession || skills[0] || null : null,
         skills: role === 'worker' ? (skills.length > 0 ? skills : profession ? [profession] : []) : [],
         companyName,
@@ -2353,6 +2370,16 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
     }
     if (body.neighborhood !== undefined) {
       user.neighborhood = body.neighborhood ? String(body.neighborhood).trim().slice(0, 120) : null;
+    }
+    if (body.jshshir !== undefined) {
+      const cleanJshshir = String(body.jshshir || '').replace(/\D/g, '').slice(0, 20);
+      user.jshshir = cleanJshshir || null;
+    }
+    if (body.employmentStatus !== undefined) {
+      user.employmentStatus = body.employmentStatus ? String(body.employmentStatus).trim().slice(0, 120) : null;
+    }
+    if (body.attachedOrg !== undefined) {
+      user.attachedOrg = body.attachedOrg ? String(body.attachedOrg).trim().slice(0, 180) : null;
     }
     if (body.profession !== undefined) {
       user.profession = body.profession ? String(body.profession).trim().slice(0, 120) : null;

@@ -4,6 +4,8 @@ import {
   Ban,
   Briefcase,
   CheckCircle,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   FileSpreadsheet,
   Loader2,
@@ -60,6 +62,7 @@ export default function SuperAdminDashboard() {
 
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState<'all' | 'worker' | 'employer'>('all');
+  const [userPage, setUserPage] = useState(1);
   const [editingUser, setEditingUser] = useState<EditableAdminUser | null>(null);
   const [creatingPerson, setCreatingPerson] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
@@ -160,6 +163,10 @@ export default function SuperAdminDashboard() {
         role: 'worker' as const,
         region: w.region,
         district: w.district,
+        neighborhood: w.neighborhood,
+        jshshir: w.jshshir,
+        employmentStatus: w.employmentStatus,
+        attachedOrg: w.attachedOrg,
         profession: w.profession,
         skills: w.skills,
         companyName: null,
@@ -192,12 +199,27 @@ export default function SuperAdminDashboard() {
         u.fullName.toLowerCase().includes(q) ||
         (u.companyName || '').toLowerCase().includes(q) ||
         (u.phoneNumber || '').toLowerCase().includes(q) ||
+        (u.jshshir || '').toLowerCase().includes(q) ||
+        (u.neighborhood || '').toLowerCase().includes(q) ||
+        (u.attachedOrg || '').toLowerCase().includes(q) ||
         (u.email || '').toLowerCase().includes(q) ||
         (u.district || '').toLowerCase().includes(q) ||
         u.uid.toLowerCase().includes(q)
       );
     });
   }, [workers, employers, userSearch, userRoleFilter]);
+
+  useEffect(() => {
+    setUserPage(1);
+  }, [userSearch, userRoleFilter]);
+
+  const USER_PAGE_SIZE = 50;
+  const totalUserPages = Math.max(1, Math.ceil(combinedUsers.length / USER_PAGE_SIZE));
+  const safeUserPage = Math.min(userPage, totalUserPages);
+  const pagedUsers = useMemo(() => {
+    const start = (safeUserPage - 1) * USER_PAGE_SIZE;
+    return combinedUsers.slice(start, start + USER_PAGE_SIZE);
+  }, [combinedUsers, safeUserPage]);
 
   const handleAssignOrder = async (order: YandexOrder, mode: 'offer' | 'direct') => {
     const defaultTarget =
@@ -587,14 +609,14 @@ export default function SuperAdminDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {combinedUsers.map((u) => (
+                {pagedUsers.map((u) => (
                   <tr key={u.uid} className="hover:bg-secondary/20">
                     <td className="px-4 py-3">
                       <p className="font-extrabold text-foreground">
                         {u.companyName ? `${u.companyName} (${u.fullName})` : u.fullName}
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        {[u.profession, u.district, u.region].filter(Boolean).join(' · ') || u.uid}
+                        {[u.profession, u.neighborhood, u.district, u.region].filter(Boolean).join(' · ') || u.uid}
                       </p>
                     </td>
                     <td className="px-4 py-3 font-bold">
@@ -603,7 +625,7 @@ export default function SuperAdminDashboard() {
                       </span>
                     </td>
                     <td className="px-4 py-3 tabular-nums">
-                      <div>{u.phoneNumber || '—'}</div>
+                      <div>{u.phoneNumber || (u.jshshir ? `JSHSHIR: ${u.jshshir}` : '—')}</div>
                       {u.email && <div className="text-[11px] text-muted-foreground">{u.email}</div>}
                     </td>
                     <td className="px-4 py-3">
@@ -655,6 +677,41 @@ export default function SuperAdminDashboard() {
               </tbody>
             </table>
           </div>
+
+          {totalUserPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold pt-1">
+              <span className="text-muted-foreground tabular-nums">
+                {t('super_admin.pagination_info', {
+                  from: (safeUserPage - 1) * USER_PAGE_SIZE + 1,
+                  to: Math.min(safeUserPage * USER_PAGE_SIZE, combinedUsers.length),
+                  total: combinedUsers.length,
+                })}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safeUserPage <= 1}
+                  onClick={() => setUserPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-border bg-background px-3 disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  {t('auth.back')}
+                </button>
+                <span className="tabular-nums px-2">
+                  {safeUserPage} / {totalUserPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safeUserPage >= totalUserPages}
+                  onClick={() => setUserPage((p) => Math.min(totalUserPages, p + 1))}
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-border bg-background px-3 disabled:opacity-40"
+                >
+                  {t('auth.continue')}
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       </div>
 

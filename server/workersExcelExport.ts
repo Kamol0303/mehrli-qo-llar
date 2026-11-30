@@ -9,6 +9,11 @@ export interface ExportWorkerRecord {
   phoneNumber: string | null;
   region: string | null;
   district: string | null;
+  neighborhood?: string | null;
+  jshshir?: string | null;
+  employmentStatus?: string | null;
+  attachedOrg?: string | null;
+  listSource?: string | null;
   profession: string | null;
   skills: string[];
   isVerified: boolean;
@@ -69,6 +74,10 @@ export function filterWorkersForExport(
     (w) =>
       w.fullName.toLowerCase().includes(q) ||
       (w.phoneNumber || '').toLowerCase().includes(q) ||
+      (w.jshshir || '').toLowerCase().includes(q) ||
+      (w.neighborhood || '').toLowerCase().includes(q) ||
+      (w.attachedOrg || '').toLowerCase().includes(q) ||
+      (w.employmentStatus || '').toLowerCase().includes(q) ||
       (w.email || '').toLowerCase().includes(q) ||
       (w.district || '').toLowerCase().includes(q) ||
       (w.region || '').toLowerCase().includes(q) ||
@@ -108,6 +117,10 @@ const LABELS: Record<ExportLang, ExportLabels> = {
       'Qabul foizi (%)',
       'Holati',
       'Ro‘yxatdan o‘tgan sana',
+      'MFY / Mahalla',
+      'JSHSHIR',
+      'Bandlik holati',
+      'Biriktirilgan tashkilot',
     ],
     verified: 'Tasdiqlangan',
     unverified: 'Tasdiqlanmagan',
@@ -135,6 +148,10 @@ const LABELS: Record<ExportLang, ExportLabels> = {
       'Принятие (%)',
       'Статус',
       'Дата регистрации',
+      'МФЙ / Махалля',
+      'ПИНФЛ (ЖШШИР)',
+      'Статус занятости',
+      'Закреплённая организация',
     ],
     verified: 'Подтверждён',
     unverified: 'Не подтверждён',
@@ -162,6 +179,10 @@ const LABELS: Record<ExportLang, ExportLabels> = {
       'Acceptance (%)',
       'Status',
       'Registered At',
+      'Neighborhood / MFY',
+      'PINFL (JSHSHIR)',
+      'Employment Status',
+      'Attached Organization',
     ],
     verified: 'Verified',
     unverified: 'Unverified',
@@ -196,7 +217,7 @@ export async function buildWorkersExcelBuffer(
     views: [{ state: 'frozen', ySplit: 1 }],
   });
 
-  const colWidths = [6, 26, 18, 24, 18, 18, 20, 30, 15, 10, 10, 16, 20, 14, 16, 16];
+  const colWidths = [6, 26, 18, 24, 18, 18, 20, 30, 15, 10, 10, 16, 20, 14, 16, 16, 20, 18, 26, 36];
   sheet.columns = L.headers.map((header, idx) => ({
     header,
     key: `c${idx}`,
@@ -253,6 +274,10 @@ export async function buildWorkersExcelBuffer(
       acceptancePct,
       statusText,
       formatDateCell(w.createdAt),
+      sanitizeExcelCellText(w.neighborhood || ''),
+      sanitizeExcelCellText(w.jshshir || ''),
+      sanitizeExcelCellText(w.employmentStatus || ''),
+      sanitizeExcelCellText(w.attachedOrg || ''),
     ]);
 
     row.height = 22;
@@ -297,6 +322,10 @@ export async function buildWorkersExcelBuffer(
     '',
     sumCompleted,
     sumEarnings,
+    '',
+    '',
+    '',
+    '',
     '',
     '',
     '',

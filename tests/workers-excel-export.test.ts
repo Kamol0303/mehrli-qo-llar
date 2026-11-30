@@ -193,8 +193,8 @@ test('GET /api/admin/workers/export enforces Super Admin RBAC and streams a vali
     // Header + seeded workers + Madina + summary row
     assert.ok(ws.rowCount >= 4, 'Expected workers rows plus header and summary');
 
-    // Filtered export by search query -> matches Madina
-    const filteredRes = await fetch(`${srv.baseUrl}/admin/workers/export?search=Madina&lang=en`, {
+    // Filtered export by search query -> matches Madina Rustamova uniquely
+    const filteredRes = await fetch(`${srv.baseUrl}/admin/workers/export?search=Madina%20Rustamova&lang=en`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert.equal(filteredRes.status, 200);

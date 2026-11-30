@@ -158,6 +158,10 @@ function mapUser(u: Record<string, unknown> | null | undefined): Profile | null 
     region: String(u.region ?? ''),
     district: u.district as string | undefined,
     neighborhood: u.neighborhood as string | undefined,
+    jshshir: (u.jshshir as string | undefined) ?? undefined,
+    employmentStatus: (u.employmentStatus as string | undefined) ?? undefined,
+    attachedOrg: (u.attachedOrg as string | undefined) ?? undefined,
+    listSource: (u.listSource as string | undefined) ?? undefined,
     bio: u.bio as string | undefined,
     personalInfo: u.personalInfo
       ? (u.personalInfo as WorkerPersonalInfo)
@@ -311,6 +315,41 @@ export const api = {
         {
           method: 'POST',
           body: JSON.stringify({ identifier, emailOrPhone: identifier, password }),
+        },
+        false,
+      );
+      setAccessToken(res.accessToken);
+      const user = mapUser(res.user as unknown as Record<string, unknown>);
+      if (!user) throw new Error('Invalid auth response');
+      return { ...res, user };
+    },
+    workerLookup(identifier: string) {
+      return apiRequest<{
+        found: boolean;
+        needsActivation?: boolean;
+        isBlocked?: boolean;
+        fullName?: string;
+        hasPhone?: boolean;
+        district?: string | null;
+        neighborhood?: string | null;
+        attachedOrg?: string | null;
+        listSource?: string | null;
+        message?: string;
+      }>(
+        '/auth/worker-lookup',
+        {
+          method: 'POST',
+          body: JSON.stringify({ identifier }),
+        },
+        false,
+      );
+    },
+    async activateWorker(params: { identifier: string; password: string; phoneNumber?: string }) {
+      const res = await apiRequest<AuthResponse>(
+        '/auth/activate-worker',
+        {
+          method: 'POST',
+          body: JSON.stringify(params),
         },
         false,
       );
@@ -1621,6 +1660,13 @@ export const api = {
           phoneNumber: string | null;
           region: string | null;
           district: string | null;
+          neighborhood?: string | null;
+          jshshir?: string | null;
+          employmentStatus?: string | null;
+          attachedOrg?: string | null;
+          listSource?: string | null;
+          sourceIndex?: number | null;
+          hasPassword?: boolean;
           profession: string | null;
           skills: string[];
           bio: string | null;
@@ -1642,6 +1688,24 @@ export const api = {
           activeOrderId: string | null;
           createdAt: string;
         }>;
+        sverka?: {
+          rows: Array<{
+            index: number;
+            neighborhood: string;
+            svodNeedy: number;
+            listNeedy: number;
+            diff: number;
+            womenCount: number;
+            menCount: number;
+          }>;
+          totals: {
+            svodNeedy: number;
+            listNeedy: number;
+            diff: number;
+            womenCount: number;
+            menCount: number;
+          } | null;
+        } | null;
       }>('/admin/workers');
     },
     async exportWorkersExcel(params?: { search?: string; lang?: string }) {
@@ -1712,6 +1776,10 @@ export const api = {
       password?: string;
       region?: string;
       district?: string | null;
+      neighborhood?: string | null;
+      jshshir?: string | null;
+      employmentStatus?: string | null;
+      attachedOrg?: string | null;
       profession?: string | null;
       skills?: string[] | string;
       companyName?: string | null;
@@ -1732,6 +1800,10 @@ export const api = {
         role?: 'worker' | 'employer' | 'admin' | 'super_admin';
         region?: string;
         district?: string | null;
+        neighborhood?: string | null;
+        jshshir?: string | null;
+        employmentStatus?: string | null;
+        attachedOrg?: string | null;
         profession?: string | null;
         skills?: string[] | string;
         companyName?: string | null;

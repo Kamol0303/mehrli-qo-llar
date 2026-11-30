@@ -6,6 +6,12 @@ import type { Profile } from '../types';
 export interface AuthResult {
   success: boolean;
   error?: string;
+  code?: string;
+  needsActivation?: boolean;
+  hasPhone?: boolean;
+  fullName?: string;
+  district?: string | null;
+  neighborhood?: string | null;
   accessToken?: string;
   profile?: Profile;
   user?: Profile;
@@ -54,6 +60,10 @@ export function normalizeIdentifier(identifier: string): string {
   if (!trimmed) return '';
   if (isEmailIdentifier(trimmed)) {
     return trimmed.toLowerCase();
+  }
+  const digits = trimmed.replace(/\D/g, '');
+  if (!trimmed.startsWith('+') && digits.length >= 14) {
+    return digits;
   }
   return normalizePhoneNumber(trimmed);
 }
@@ -181,6 +191,46 @@ export const authService = {
     try {
       const normalized = normalizeIdentifier(identifier);
       const res = await api.auth.login(normalized, password);
+      return {
+        success: true,
+        accessToken: res.accessToken,
+        profile: res.user,
+        user: res.user,
+        uid: res.user.uid,
+      };
+    } catch (e) {
+      if (e instanceof ApiError && e.body && typeof e.body === 'object') {
+        const body = e.body as Record<string, unknown>;
+        if (body.code === 'ACTIVATION_REQUIRED' || body.needsActivation) {
+          return {
+            success: false,
+            error: mapApiError(e),
+            code: 'ACTIVATION_REQUIRED',
+            needsActivation: true,
+            hasPhone: Boolean(body.hasPhone),
+            fullName: body.fullName ? String(body.fullName) : undefined,
+            district: body.district != null ? String(body.district) : null,
+            neighborhood: body.neighborhood != null ? String(body.neighborhood) : null,
+          };
+        }
+      }
+      return { success: false, error: mapApiError(e) };
+    }
+  },
+
+  async workerLookup(identifier: string) {
+    const normalized = normalizeIdentifier(identifier);
+    return api.auth.workerLookup(normalized);
+  },
+
+  async activateWorker(params: { identifier: string; password: string; phoneNumber?: string }): Promise<AuthResult> {
+    try {
+      const normalized = normalizeIdentifier(params.identifier);
+      const res = await api.auth.activateWorker({
+        identifier: normalized,
+        password: params.password,
+        phoneNumber: params.phoneNumber ? normalizePhoneNumber(params.phoneNumber) : undefined,
+      });
       return {
         success: true,
         accessToken: res.accessToken,

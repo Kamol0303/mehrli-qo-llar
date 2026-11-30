@@ -11,6 +11,10 @@ export interface EditableAdminUser {
   role: 'worker' | 'employer' | 'admin' | 'super_admin';
   region?: string | null;
   district?: string | null;
+  neighborhood?: string | null;
+  jshshir?: string | null;
+  employmentStatus?: string | null;
+  attachedOrg?: string | null;
   profession?: string | null;
   skills?: string[] | null;
   companyName?: string | null;
@@ -33,6 +37,10 @@ export default function AdminUserEditModal({ user, onClose, onSaved }: AdminUser
   const [role, setRole] = useState<EditableAdminUser['role']>(user.role);
   const [region, setRegion] = useState(user.region || 'Samarqand viloyati');
   const [district, setDistrict] = useState(user.district || '');
+  const [neighborhood, setNeighborhood] = useState(user.neighborhood || '');
+  const [jshshir, setJshshir] = useState(user.jshshir || '');
+  const [employmentStatus, setEmploymentStatus] = useState(user.employmentStatus || '');
+  const [attachedOrg, setAttachedOrg] = useState(user.attachedOrg || '');
   const [profession, setProfession] = useState(user.profession || '');
   const [skillsText, setSkillsText] = useState((user.skills || []).join(', '));
   const [companyName, setCompanyName] = useState(user.companyName || '');
@@ -49,6 +57,10 @@ export default function AdminUserEditModal({ user, onClose, onSaved }: AdminUser
     setRole(user.role);
     setRegion(user.region || 'Samarqand viloyati');
     setDistrict(user.district || '');
+    setNeighborhood(user.neighborhood || '');
+    setJshshir(user.jshshir || '');
+    setEmploymentStatus(user.employmentStatus || '');
+    setAttachedOrg(user.attachedOrg || '');
     setProfession(user.profession || '');
     setSkillsText((user.skills || []).join(', '));
     setCompanyName(user.companyName || '');
@@ -80,6 +92,10 @@ export default function AdminUserEditModal({ user, onClose, onSaved }: AdminUser
         role,
         region: region.trim() || undefined,
         district: district.trim() || null,
+        neighborhood: neighborhood.trim() || null,
+        jshshir: jshshir.trim() || null,
+        employmentStatus: employmentStatus.trim() || null,
+        attachedOrg: attachedOrg.trim() || null,
         profession: profession.trim() || null,
         skills: skillsArray,
         companyName: companyName.trim() || null,
@@ -97,6 +113,10 @@ export default function AdminUserEditModal({ user, onClose, onSaved }: AdminUser
         role: (String(u.role || role) as EditableAdminUser['role']),
         region: u.region != null ? String(u.region) : region.trim(),
         district: u.district != null ? String(u.district) : null,
+        neighborhood: u.neighborhood != null ? String(u.neighborhood) : null,
+        jshshir: u.jshshir != null ? String(u.jshshir) : null,
+        employmentStatus: u.employmentStatus != null ? String(u.employmentStatus) : null,
+        attachedOrg: u.attachedOrg != null ? String(u.attachedOrg) : null,
         profession: u.profession != null ? String(u.profession) : null,
         skills: Array.isArray(u.skills) ? (u.skills as string[]) : skillsArray,
         companyName: u.companyName != null ? String(u.companyName) : null,
@@ -217,6 +237,58 @@ export default function AdminUserEditModal({ user, onClose, onSaved }: AdminUser
                 type="text"
                 value={district}
                 onChange={(e) => setDistrict(e.target.value)}
+                className="w-full min-h-[42px] rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="edit-neighborhood" className="mb-1 block text-xs font-bold text-muted-foreground">
+                {t('super_admin.field_neighborhood')}
+              </label>
+              <input
+                id="edit-neighborhood"
+                type="text"
+                value={neighborhood}
+                onChange={(e) => setNeighborhood(e.target.value)}
+                className="w-full min-h-[42px] rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="edit-jshshir" className="mb-1 block text-xs font-bold text-muted-foreground">
+                {t('super_admin.field_jshshir')}
+              </label>
+              <input
+                id="edit-jshshir"
+                type="text"
+                value={jshshir}
+                onChange={(e) => setJshshir(e.target.value.replace(/\D/g, '').slice(0, 15))}
+                className="w-full min-h-[42px] rounded-xl border border-border bg-background px-3 text-sm font-medium tabular-nums text-foreground"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="edit-attachedOrg" className="mb-1 block text-xs font-bold text-muted-foreground">
+                {t('super_admin.field_attached_org')}
+              </label>
+              <input
+                id="edit-attachedOrg"
+                type="text"
+                value={attachedOrg}
+                onChange={(e) => setAttachedOrg(e.target.value)}
+                className="w-full min-h-[42px] rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="edit-employmentStatus" className="mb-1 block text-xs font-bold text-muted-foreground">
+                {t('super_admin.field_employment_status')}
+              </label>
+              <input
+                id="edit-employmentStatus"
+                type="text"
+                value={employmentStatus}
+                onChange={(e) => setEmploymentStatus(e.target.value)}
                 className="w-full min-h-[42px] rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"
               />
             </div>

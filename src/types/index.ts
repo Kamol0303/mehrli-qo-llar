@@ -66,6 +66,10 @@ export interface Profile {
   region: string;
   district?: string;
   neighborhood?: string;
+  jshshir?: string;
+  employmentStatus?: string;
+  attachedOrg?: string;
+  listSource?: string;
   bio?: string;
   /** Confidential — only populated for worker self or super_admin */
   personalInfo?: WorkerPersonalInfo;

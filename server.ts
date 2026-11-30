@@ -673,13 +673,49 @@ export function buildApiRouter(db: AppDatabase) {
     if (email && db.getUserByEmail(email)) {
       return res.status(409).json({ message: 'Bu email manzili bilan hisob allaqachon mavjud' });
     }
-    if (phoneNumber && db.getUserByPhone(phoneNumber)) {
-      return res.status(409).json({ message: 'Bu telefon raqami bilan hisob allaqachon mavjud' });
-    }
 
     // Self-registration strictly allows least-privilege roles only
     const requestedRole = String(req.body?.role || 'worker').trim();
     const role: UserRole = requestedRole === 'employer' ? 'employer' : 'worker';
+
+    const existingByPhone = phoneNumber ? db.getUserByPhone(phoneNumber) : null;
+    if (existingByPhone) {
+      const canActivatePreseededWorker =
+        role === 'worker' &&
+        existingByPhone.role === 'worker' &&
+        !existingByPhone.passwordHash &&
+        !existingByPhone.pinHash &&
+        !existingByPhone.isBlocked;
+      if (!canActivatePreseededWorker) {
+        return res.status(409).json({ message: 'Bu telefon raqami bilan hisob allaqachon mavjud' });
+      }
+      const firstNameInput = String(req.body?.firstName || '').trim();
+      const lastNameInput = String(req.body?.lastName || '').trim();
+      const combinedName =
+        String(req.body?.fullName || req.body?.name || '').trim() ||
+        `${firstNameInput} ${lastNameInput}`.trim();
+      if (combinedName.length >= 2) {
+        const nameParts = splitName(combinedName);
+        existingByPhone.fullName = nameParts.fullName.slice(0, 120);
+        existingByPhone.firstName = (firstNameInput || nameParts.firstName || '').slice(0, 60) || existingByPhone.firstName;
+        existingByPhone.lastName = (lastNameInput || nameParts.lastName || '').slice(0, 60) || existingByPhone.lastName;
+      }
+      if (email && !existingByPhone.email) {
+        existingByPhone.email = email;
+      }
+      existingByPhone.passwordHash = await bcrypt.hash(password, 10);
+      existingByPhone.lastActive = nowIso();
+      existingByPhone.updatedAt = nowIso();
+      existingByPhone.personalInfo = {
+        ...(existingByPhone.personalInfo && typeof existingByPhone.personalInfo === 'object'
+          ? existingByPhone.personalInfo
+          : {}),
+        onboardingCompleted: true,
+        permissionsAcknowledged: true,
+      };
+      db.upsertUser(existingByPhone);
+      return res.status(201).json(issueSession(req, res, existingByPhone));
+    }
 
     const firstNameInput = String(req.body?.firstName || '').trim();
     const lastNameInput = String(req.body?.lastName || '').trim();
@@ -721,27 +757,154 @@ export function buildApiRouter(db: AppDatabase) {
     return res.status(201).json(issueSession(req, res, user));
   }));
 
-  router.post('/auth/login', authRateLimit, asyncHandler(async (req, res) => {
-    const identifier = String(
-      req.body?.identifier || req.body?.emailOrPhone || req.body?.email || req.body?.phone || '',
+  router.post('/auth/worker-lookup', authRateLimit, asyncHandler(async (req, res) => {
+    const rawIdentifier = String(
+      req.body?.identifier || req.body?.phone || req.body?.jshshir || '',
+    ).trim();
+    if (!rawIdentifier) {
+      return res.status(400).json({ message: 'Telefon raqami yoki JSHSHIR kiriting' });
+    }
+    const digits = rawIdentifier.replace(/\D/g, '');
+    let user: StoredUser | null = null;
+    if (!rawIdentifier.startsWith('+') && digits.length >= 14) {
+      user = db.getUserByJshshir(digits);
+    } else {
+      const normalizedPhone = normalizePhone(rawIdentifier);
+      if (!UZ_PHONE_REGEX.test(normalizedPhone)) {
+        return res.status(400).json({
+          message: 'Telefon raqami (+998XXXXXXXXX) yoki 14 xonali JSHSHIR kiriting',
+        });
+      }
+      user = db.getUserByPhoneAndRole(normalizedPhone, 'worker') || db.getUserByPhone(normalizedPhone);
+    }
+    if (!user || user.role !== 'worker') {
+      return res.status(404).json({ found: false, message: 'Bu ma’lumot bo‘yicha ishchi ro‘yxatdan topilmadi' });
+    }
+    if (user.isBlocked) {
+      return res.status(403).json({ found: true, isBlocked: true, message: 'Hisobingiz bloklangan. Administrator bilan bog‘laning.' });
+    }
+    const needsActivation = !user.passwordHash && !user.pinHash;
+    if (!needsActivation) {
+      return res.json({
+        found: true,
+        needsActivation: false,
+        hasPhone: Boolean(user.phoneNumber),
+      });
+    }
+    return res.json({
+      found: true,
+      needsActivation: true,
+      fullName: user.fullName,
+      hasPhone: Boolean(user.phoneNumber),
+      district: user.district,
+      neighborhood: user.neighborhood,
+      attachedOrg: user.attachedOrg || null,
+      listSource: user.listSource || null,
+    });
+  }));
+
+  router.post('/auth/activate-worker', authRateLimit, asyncHandler(async (req, res) => {
+    const rawIdentifier = String(
+      req.body?.identifier || req.body?.phone || req.body?.jshshir || '',
     ).trim();
     const password = String(req.body?.password || '');
+    const optionalPhoneRaw = req.body?.phoneNumber ? String(req.body.phoneNumber).trim() : '';
 
-    if (!identifier || !password) {
-      return res.status(400).json({ message: 'Email/telefon va parolni kiriting' });
+    if (!rawIdentifier) {
+      return res.status(400).json({ message: 'Telefon raqami yoki JSHSHIR kiriting' });
+    }
+    if (password.length < 8) {
+      return res.status(400).json({ message: 'Parol kamida 8 ta belgidan iborat bo‘lishi kerak' });
+    }
+    if (password.length > 128) {
+      return res.status(400).json({ message: 'Parol 128 ta belgidan oshmasligi kerak' });
     }
 
-    const user = db.findUserByIdentifier(identifier);
-    if (!user || !user.passwordHash) {
-      return res.status(401).json({ message: 'Email/telefon yoki parol noto‘g‘ri' });
+    const digits = rawIdentifier.replace(/\D/g, '');
+    let user: StoredUser | null = null;
+    if (!rawIdentifier.startsWith('+') && digits.length >= 14) {
+      user = db.getUserByJshshir(digits);
+    } else {
+      const normalizedPhone = normalizePhone(rawIdentifier);
+      if (!UZ_PHONE_REGEX.test(normalizedPhone)) {
+        return res.status(400).json({
+          message: 'Telefon raqami (+998XXXXXXXXX) yoki 14 xonali JSHSHIR kiriting',
+        });
+      }
+      user = db.getUserByPhoneAndRole(normalizedPhone, 'worker') || db.getUserByPhone(normalizedPhone);
+    }
+
+    if (!user || user.role !== 'worker') {
+      return res.status(404).json({ message: 'Ishchi ro‘yxatdan topilmadi' });
     }
     if (user.isBlocked) {
       return res.status(403).json({ message: 'Hisobingiz bloklangan. Administrator bilan bog‘laning.' });
     }
+    if (user.passwordHash || user.pinHash) {
+      return res.status(409).json({
+        message: 'Bu hisob allaqachon faollashtirilgan. Parolingiz bilan tizimga kiring.',
+      });
+    }
+
+    if (optionalPhoneRaw) {
+      const normalizedOptPhone = normalizePhone(optionalPhoneRaw);
+      if (!UZ_PHONE_REGEX.test(normalizedOptPhone)) {
+        return res.status(400).json({ message: 'Telefon raqami +998XXXXXXXXX formatida bo‘lishi kerak' });
+      }
+      const existingOwner = db.getUserByPhone(normalizedOptPhone);
+      if (existingOwner && existingOwner.id !== user.id) {
+        return res.status(409).json({ message: 'Bu telefon raqami boshqa hisobga biriktirilgan' });
+      }
+      user.phoneNumber = normalizedOptPhone;
+    }
+
+    user.passwordHash = await bcrypt.hash(password, 10);
+    user.lastActive = nowIso();
+    user.updatedAt = nowIso();
+    user.personalInfo = {
+      ...(user.personalInfo && typeof user.personalInfo === 'object' ? user.personalInfo : {}),
+      onboardingCompleted: true,
+      permissionsAcknowledged: true,
+    };
+    db.upsertUser(user);
+    return res.json(issueSession(req, res, user));
+  }));
+
+  router.post('/auth/login', authRateLimit, asyncHandler(async (req, res) => {
+    const identifier = String(
+      req.body?.identifier || req.body?.emailOrPhone || req.body?.email || req.body?.phone || req.body?.jshshir || '',
+    ).trim();
+    const password = String(req.body?.password || '');
+
+    if (!identifier || !password) {
+      return res.status(400).json({ message: 'Telefon/JSHSHIR va parolni kiriting' });
+    }
+
+    const user = db.findUserByIdentifier(identifier);
+    if (!user) {
+      return res.status(401).json({ message: 'Email/telefon/JSHSHIR yoki parol noto‘g‘ri' });
+    }
+    if (user.isBlocked) {
+      return res.status(403).json({ message: 'Hisobingiz bloklangan. Administrator bilan bog‘laning.' });
+    }
+    if (!user.passwordHash) {
+      if (user.role === 'worker' && !user.pinHash) {
+        return res.status(403).json({
+          code: 'ACTIVATION_REQUIRED',
+          needsActivation: true,
+          hasPhone: Boolean(user.phoneNumber),
+          fullName: user.fullName,
+          district: user.district,
+          neighborhood: user.neighborhood,
+          message: 'Hisobingiz ro‘yxatda mavjud. Birinchi kirish uchun yangi parol o‘rnating.',
+        });
+      }
+      return res.status(401).json({ message: 'Email/telefon/JSHSHIR yoki parol noto‘g‘ri' });
+    }
 
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
-      return res.status(401).json({ message: 'Email/telefon yoki parol noto‘g‘ri' });
+      return res.status(401).json({ message: 'Email/telefon/JSHSHIR yoki parol noto‘g‘ri' });
     }
 
     user.lastActive = nowIso();

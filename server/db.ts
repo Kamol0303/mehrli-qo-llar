@@ -19,6 +19,11 @@ export interface StoredUser {
   region: string;
   district: string | null;
   neighborhood: string | null;
+  jshshir?: string | null;
+  listSource?: string | null;
+  employmentStatus?: string | null;
+  attachedOrg?: string | null;
+  sourceIndex?: number | null;
   bio: string | null;
   skills: string[];
   profession: string | null;
@@ -358,8 +363,63 @@ export function makeUser(
     createdAt: ts,
     updatedAt: ts,
     lastActive: ts,
+    jshshir: null,
+    listSource: null,
+    employmentStatus: null,
+    attachedOrg: null,
+    sourceIndex: null,
     ...partial,
   };
+}
+
+export interface ToyloqSverkaRow {
+  index: number;
+  mfy: string;
+  svodNeedy: number;
+  listNeedy: number;
+  diff: number;
+  womenCount: number;
+  menCount: number;
+}
+
+export interface ToyloqSverkaSummary {
+  rows: ToyloqSverkaRow[];
+  totals: {
+    svodNeedy: number;
+    listNeedy: number;
+    diff: number;
+    womenCount: number;
+    menCount: number;
+  } | null;
+}
+
+interface WorkersListsPayload {
+  contacts?: Array<{
+    sourceIndex: number;
+    fullName: string;
+    phoneNumber: string;
+  }>;
+  toyloqWomen?: Array<{
+    sourceIndex: number;
+    districtName: string;
+    neighborhood: string;
+    fullName: string;
+    jshshir: string;
+    employmentStatus: string;
+    attachedOrg: string;
+  }>;
+  sverka?: ToyloqSverkaSummary;
+}
+
+export function loadToyloqSverkaSummary(): ToyloqSverkaSummary {
+  const listsPath = resolve(process.cwd(), 'server/data/workers-lists.json');
+  if (!existsSync(listsPath)) return { rows: [], totals: null };
+  try {
+    const parsed = JSON.parse(readFileSync(listsPath, 'utf8')) as WorkersListsPayload;
+    return parsed.sverka ?? { rows: [], totals: null };
+  } catch {
+    return { rows: [], totals: null };
+  }
 }
 
 function mapDistrictId(raw?: string): string {
@@ -401,6 +461,7 @@ export class AppDatabase {
     this.seedWorkers6500kV4();
     this.seedWorkersOrdersAndZeroEarningsV5();
     this.seedBrigadesV6();
+    this.seedWorkersListsV7();
   }
 
   private initSchema() {
@@ -869,6 +930,30 @@ export class AppDatabase {
     return this.rowToUser(row);
   }
 
+  getUserByJshshir(rawJshshir: string): StoredUser | null {
+    const digits = String(rawJshshir || '').replace(/\D/g, '');
+    if (digits.length < 14) return null;
+    const rows = this.sqlite
+      .prepare(
+        `SELECT * FROM users
+         WHERE role = 'worker' AND profile_json LIKE ?`,
+      )
+      .all(`%${digits}%`) as Array<Record<string, unknown>>;
+    for (const row of rows) {
+      const user = this.rowToUser(row);
+      if (!user) continue;
+      const userJshshir = String(
+        user.jshshir ||
+          (user.personalInfo && typeof user.personalInfo === 'object'
+            ? (user.personalInfo as Record<string, unknown>).jshshir
+            : '') ||
+          '',
+      ).replace(/\D/g, '');
+      if (userJshshir === digits) return user;
+    }
+    return null;
+  }
+
   // --- AUTH NONCES (Single-use Telegram OIDC replay protection) ---
   createAuthNonce(input: {
     nonce: string;
@@ -961,6 +1046,11 @@ export class AppDatabase {
     if (!trimmed) return null;
     if (trimmed.includes('@')) {
       return this.getUserByEmail(trimmed);
+    }
+    const digits = trimmed.replace(/\D/g, '');
+    if (!trimmed.startsWith('+') && digits.length >= 14) {
+      const byJshshir = this.getUserByJshshir(digits);
+      if (byJshshir) return byJshshir;
     }
     return this.getUserByPhone(trimmed) || this.getUserByEmail(trimmed);
   }
@@ -2623,6 +2713,135 @@ export class AppDatabase {
       }
     } catch {
       /* ignore brigades v6 seed failure */
+    }
+  }
+
+  private seedWorkersListsV7() {
+    if (this.dbPath === ':memory:') return;
+    if (this.getSetting<boolean>('workers_lists_v7_done', false)) return;
+    const listsPath = resolve(process.cwd(), 'server/data/workers-lists.json');
+    if (!existsSync(listsPath)) return;
+
+    try {
+      const payload = JSON.parse(readFileSync(listsPath, 'utf8')) as WorkersListsPayload;
+      const contacts = Array.isArray(payload.contacts) ? payload.contacts : [];
+      const toyloqWomen = Array.isArray(payload.toyloqWomen) ? payload.toyloqWomen : [];
+      if (contacts.length === 0 && toyloqWomen.length === 0) return;
+
+      const allUsers = this.listUsers();
+      const existingIds = new Set(allUsers.map((u) => u.id));
+      const existingPhones = new Set<string>();
+      const existingJshshirs = new Set<string>();
+      for (const u of allUsers) {
+        if (u.phoneNumber) existingPhones.add(normalizePhone(u.phoneNumber));
+        const j = String(
+          u.jshshir ||
+            (u.personalInfo && typeof u.personalInfo === 'object'
+              ? (u.personalInfo as Record<string, unknown>).jshshir
+              : '') ||
+            '',
+        ).replace(/\D/g, '');
+        if (j) existingJshshirs.add(j);
+      }
+
+      const nextId = (prefix: string, idx: number) => {
+        let candidate = `${prefix}_${String(idx).padStart(3, '0')}`;
+        let suffix = 1;
+        while (existingIds.has(candidate)) {
+          candidate = `${prefix}_${String(idx).padStart(3, '0')}_${suffix++}`;
+        }
+        existingIds.add(candidate);
+        return candidate;
+      };
+
+      this.sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        for (const c of contacts) {
+          const phone = c.phoneNumber ? normalizePhone(c.phoneNumber) : '';
+          const fullName = String(c.fullName || '').trim();
+          if (!phone || !fullName || existingPhones.has(phone)) continue;
+          const id = nextId('worker_contact', c.sourceIndex || 1);
+          const worker = makeUser({
+            id,
+            fullName,
+            phoneNumber: phone,
+            role: 'worker',
+            region: 'Samarqand viloyati',
+            district: 'samarkand_city',
+            profession: 'Uy xizmatlari',
+            skills: ['Uy tozalash', 'Parvarish'],
+            availability: 'available',
+            lookingForWork: true,
+            isVerified: true,
+            verificationStatus: 'verified',
+            locationSharingEnabled: false,
+            listSource: 'contacts',
+            sourceIndex: c.sourceIndex,
+            personalInfo: {
+              onboardingCompleted: true,
+              permissionsAcknowledged: true,
+              listSource: 'contacts',
+            },
+          });
+          this.upsertUser(worker);
+          existingPhones.add(phone);
+        }
+
+        for (const w of toyloqWomen) {
+          const jshshir = String(w.jshshir || '').replace(/\D/g, '');
+          const fullName = String(w.fullName || '').trim();
+          if (!jshshir || !fullName || existingJshshirs.has(jshshir)) continue;
+          const id = nextId('worker_toyloq', w.sourceIndex || 1);
+          const neighborhood = String(w.neighborhood || '').trim() || null;
+          const employmentStatus = String(w.employmentStatus || '').trim() || 'Ишга жойлашишга мухтожлар';
+          const attachedOrg = String(w.attachedOrg || '').trim() || null;
+          const worker = makeUser({
+            id,
+            fullName,
+            phoneNumber: null,
+            role: 'worker',
+            region: 'Samarqand viloyati',
+            district: 'toyloq',
+            neighborhood,
+            jshshir,
+            listSource: 'toyloq_women',
+            employmentStatus,
+            attachedOrg,
+            sourceIndex: w.sourceIndex,
+            profession: 'Mutaxassis',
+            skills: ['Uy tozalash', 'Tikuvchilik'],
+            availability: 'available',
+            lookingForWork: true,
+            isVerified: true,
+            verificationStatus: 'verified',
+            locationSharingEnabled: false,
+            personalInfo: {
+              onboardingCompleted: true,
+              permissionsAcknowledged: true,
+              gender: 'female',
+              jshshir,
+              neighborhood,
+              employmentStatus,
+              attachedOrg,
+              listSource: 'toyloq_women',
+            },
+          });
+          this.upsertUser(worker);
+          existingJshshirs.add(jshshir);
+        }
+
+        this.setSetting('workers_lists_v7_done', true);
+        this.sqlite.exec('COMMIT');
+      } catch (err) {
+        try {
+          this.sqlite.exec('ROLLBACK');
+        } catch {
+          /* ignore rollback failure */
+        }
+        throw err;
+      }
+    } catch {
+      /* ignore workers lists v7 seed failure */
     }
   }
 
