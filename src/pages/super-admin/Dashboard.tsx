@@ -27,7 +27,7 @@ import { api } from '../../lib/api';
 import { useRealtimeEvents } from '../../hooks/useRealtimeEvents';
 import { appConfirm } from '../../lib/appDialog';
 import { formatSom } from '../../constants/yandexServices';
-import type { AdminDashboardKpi, YandexOrder } from '../../types';
+import type { AdminDashboardKpi, Brigade, YandexOrder } from '../../types';
 
 type AdminWorkerRow = Awaited<ReturnType<typeof api.adminYandex.workers>>['workers'][number];
 type AdminEmployerRow = Awaited<ReturnType<typeof api.adminYandex.employers>>['employers'][number];
@@ -48,6 +48,7 @@ export default function SuperAdminDashboard() {
   });
   const [orders, setOrders] = useState<YandexOrder[]>([]);
   const [workers, setWorkers] = useState<AdminWorkerRow[]>([]);
+  const [brigades, setBrigades] = useState<Brigade[]>([]);
   const [employers, setEmployers] = useState<AdminEmployerRow[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -73,16 +74,18 @@ export default function SuperAdminDashboard() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [kpiRes, ordersRes, workersRes, employersRes] = await Promise.all([
+      const [kpiRes, ordersRes, workersRes, employersRes, brigadesRes] = await Promise.all([
         api.adminYandex.kpi(),
         api.adminYandex.orders(),
         api.adminYandex.workers(),
         api.adminYandex.employers(),
+        api.adminYandex.brigades.list().catch(() => ({ brigades: [] })),
       ]);
       setKpi(kpiRes);
       setOrders(ordersRes.orders || []);
       setWorkers(workersRes.workers || []);
       setEmployers(employersRes.employers || []);
+      setBrigades(brigadesRes.brigades || []);
     } finally {
       setLoading(false);
     }
@@ -116,6 +119,10 @@ export default function SuperAdminDashboard() {
   }, [orders, orderSearch, t]);
 
   const availableWorkers = useMemo(() => workers.filter((w) => !w.isBlocked), [workers]);
+  const dispatchableBrigades = useMemo(
+    () => brigades.filter((b) => b.isActive && Boolean(b.leaderId)),
+    [brigades],
+  );
 
   const combinedUsers = useMemo(() => {
     const list: EditableAdminUser[] = [
@@ -167,15 +174,24 @@ export default function SuperAdminDashboard() {
   }, [workers, employers, userSearch, userRoleFilter]);
 
   const handleAssignOrder = async (order: YandexOrder, mode: 'offer' | 'direct') => {
-    const chosenWorkerId = selectedWorkerByOrder[order.id] || order.pendingOfferWorkerId || order.workerId || '';
-    if (!chosenWorkerId) {
-      showFeedback('error', t('super_admin.select_worker'));
+    const defaultTarget =
+      order.brigadeId && dispatchableBrigades.some((b) => b.id === order.brigadeId)
+        ? `brigade:${order.brigadeId}`
+        : order.pendingOfferWorkerId || order.workerId || '';
+    const chosenTarget = selectedWorkerByOrder[order.id] ?? defaultTarget;
+    if (!chosenTarget) {
+      showFeedback('error', t('super_admin.select_worker_or_brigade'));
       return;
     }
 
+    const isBrigadeTarget = chosenTarget.startsWith('brigade:');
+    const payload = isBrigadeTarget
+      ? { brigadeId: chosenTarget.slice('brigade:'.length), mode }
+      : { workerId: chosenTarget, mode };
+
     setAssignBusyKey(`${order.id}:${mode}`);
     try {
-      const res = await api.adminYandex.assignOrder(order.id, { workerId: chosenWorkerId, mode });
+      const res = await api.adminYandex.assignOrder(order.id, payload);
       setOrders((prev) => prev.map((item) => (item.id === order.id ? res.order : item)));
       showFeedback(
         'success',
@@ -367,10 +383,14 @@ export default function SuperAdminDashboard() {
           ) : (
             <div className="space-y-3">
               {assignableOrders.slice(0, 15).map((o) => {
-                const selectedWorker =
-                  selectedWorkerByOrder[o.id] ?? o.pendingOfferWorkerId ?? o.workerId ?? '';
+                const defaultTarget =
+                  o.brigadeId && dispatchableBrigades.some((b) => b.id === o.brigadeId)
+                    ? `brigade:${o.brigadeId}`
+                    : o.pendingOfferWorkerId ?? o.workerId ?? '';
+                const selectedWorker = selectedWorkerByOrder[o.id] ?? defaultTarget;
                 const isOfferBusy = assignBusyKey === `${o.id}:offer`;
                 const isDirectBusy = assignBusyKey === `${o.id}:direct`;
+                const isBrigadeOrder = o.orderMode === 'brigada' || (o.workerCount ?? 1) > 1;
 
                 return (
                   <div
@@ -385,10 +405,18 @@ export default function SuperAdminDashboard() {
                         <span className="text-sm font-extrabold text-foreground">
                           {t(`services.${o.serviceType}`)} · {t(`durations.${o.durationType}`)}
                         </span>
+                        {isBrigadeOrder && (
+                          <span className="rounded-md bg-[#102833] px-2 py-0.5 text-[11px] font-extrabold text-[#c6a15b]">
+                            {t('yandex.brigade_badge', { count: o.workerCount || 15 })}
+                          </span>
+                        )}
                         <span className="rounded-md bg-[#1a7c78]/10 px-2 py-0.5 text-[11px] font-bold text-[#1a7c78]">
                           {t(`yandex.status_${o.status}`, { defaultValue: o.status })}
                         </span>
                       </div>
+                      {o.brigadeName && (
+                        <p className="text-xs font-bold text-[#1a7c78]">{o.brigadeName}</p>
+                      )}
                       {o.note && <p className="text-xs font-medium text-foreground">{o.note}</p>}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         <span>
@@ -413,20 +441,31 @@ export default function SuperAdminDashboard() {
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <select
-                        aria-label={t('super_admin.select_worker')}
+                        aria-label={t('super_admin.select_worker_or_brigade')}
                         value={selectedWorker}
                         onChange={(e) =>
                           setSelectedWorkerByOrder((prev) => ({ ...prev, [o.id]: e.target.value }))
                         }
-                        className="min-h-[40px] min-w-[210px] rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground"
+                        className="min-h-[40px] min-w-[230px] rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground"
                       >
-                        <option value="">{t('super_admin.select_worker')}</option>
-                        {availableWorkers.map((w) => (
-                          <option key={w.uid} value={w.uid}>
-                            {w.fullName}
-                            {w.district ? ` (${w.district})` : ''} — ★{Number(w.rating || 5).toFixed(1)}
-                          </option>
-                        ))}
+                        <option value="">{t('super_admin.select_worker_or_brigade')}</option>
+                        {dispatchableBrigades.length > 0 && (
+                          <optgroup label={t('super_admin.optgroup_brigades')}>
+                            {dispatchableBrigades.map((b) => (
+                              <option key={b.id} value={`brigade:${b.id}`}>
+                                {b.name} ({b.memberCount} kishi · {b.district})
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        <optgroup label={t('super_admin.optgroup_workers')}>
+                          {availableWorkers.map((w) => (
+                            <option key={w.uid} value={w.uid}>
+                              {w.fullName}
+                              {w.district ? ` (${w.district})` : ''} — ★{Number(w.rating || 5).toFixed(1)}
+                            </option>
+                          ))}
+                        </optgroup>
                       </select>
 
                       <button

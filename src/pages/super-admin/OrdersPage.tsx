@@ -6,7 +6,7 @@ import DashboardLayout from '../../components/DashboardLayout';
 import { api } from '../../lib/api';
 import { formatSom, YANDEX_SERVICES } from '../../constants/yandexServices';
 import { getDistrictKey } from '../../lib/utils';
-import type { Contract, Review, YandexOrder } from '../../types';
+import type { Brigade, Contract, Review, YandexOrder } from '../../types';
 
 type AdminWorkerRow = Awaited<ReturnType<typeof api.adminYandex.workers>>['workers'][number];
 
@@ -16,6 +16,7 @@ export default function SuperAdminOrdersPage() {
   const { t, i18n } = useTranslation();
   const [orders, setOrders] = useState<YandexOrder[]>([]);
   const [workers, setWorkers] = useState<AdminWorkerRow[]>([]);
+  const [brigades, setBrigades] = useState<Brigade[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [serviceFilter, setServiceFilter] = useState('');
@@ -49,7 +50,7 @@ export default function SuperAdminOrdersPage() {
   const loadOrders = async () => {
     setLoading(true);
     try {
-      const [ordersRes, workersRes] = await Promise.all([
+      const [ordersRes, workersRes, brigadesRes] = await Promise.all([
         api.adminYandex.orders({
           status: statusFilter || undefined,
           serviceType: serviceFilter || undefined,
@@ -57,9 +58,11 @@ export default function SuperAdminOrdersPage() {
           dateTo: dateTo || undefined,
         }),
         api.adminYandex.workers(),
+        api.adminYandex.brigades.list().catch(() => ({ brigades: [] })),
       ]);
       setOrders(ordersRes.orders || []);
       setWorkers((workersRes.workers || []).filter((w) => !w.isBlocked));
+      setBrigades((brigadesRes.brigades || []).filter((b) => b.isActive && Boolean(b.leaderId)));
     } finally {
       setLoading(false);
     }
@@ -90,7 +93,11 @@ export default function SuperAdminOrdersPage() {
       const res = await api.adminYandex.orderDetail(id, true);
       setDetail(res);
       const pendingOffer = res.offers.find((o) => o.status === 'kutilmoqda');
-      setAssignWorkerId(res.order.workerId || pendingOffer?.workerId || '');
+      setAssignWorkerId(
+        res.order.brigadeId && brigades.some((b) => b.id === res.order.brigadeId)
+          ? `brigade:${res.order.brigadeId}`
+          : res.order.workerId || pendingOffer?.workerId || '',
+      );
     } finally {
       setDetailLoading(false);
     }
@@ -100,11 +107,12 @@ export default function SuperAdminOrdersPage() {
     if (!detail || !assignWorkerId) return;
     setAssigningMode(mode);
     setAssignNotice(null);
+    const isBrigadeTarget = assignWorkerId.startsWith('brigade:');
+    const payload = isBrigadeTarget
+      ? { brigadeId: assignWorkerId.slice('brigade:'.length), mode }
+      : { workerId: assignWorkerId, mode };
     try {
-      const res = await api.adminYandex.assignOrder(detail.order.id, {
-        workerId: assignWorkerId,
-        mode,
-      });
+      const res = await api.adminYandex.assignOrder(detail.order.id, payload);
       setAssignNotice({
         type: 'success',
         text:
@@ -226,9 +234,19 @@ export default function SuperAdminOrdersPage() {
                   <tr key={o.id} className="hover:bg-secondary/20">
                     <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">{o.id.slice(0, 8)}</td>
                     <td className="px-4 py-3">
-                      <div className="font-bold text-foreground">
-                        {t(`services.${o.serviceType}`)} · {t(`durations.${o.durationType}`)}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-foreground">
+                          {t(`services.${o.serviceType}`)} · {t(`durations.${o.durationType}`)}
+                        </span>
+                        {(o.orderMode === 'brigada' || (o.workerCount ?? 1) > 1) && (
+                          <span className="rounded-md bg-[#102833] px-1.5 py-0.5 text-[10px] font-extrabold text-[#c6a15b]">
+                            {t('yandex.brigade_badge', { count: o.workerCount || 15 })}
+                          </span>
+                        )}
                       </div>
+                      {o.brigadeName && (
+                        <p className="text-[11px] font-bold text-[#1a7c78] mt-0.5">{o.brigadeName}</p>
+                      )}
                       {(o.note || o.district) && (
                         <p className="text-[11px] text-muted-foreground mt-0.5">
                           {[o.note, o.district].filter(Boolean).join(' · ')}
@@ -294,9 +312,19 @@ export default function SuperAdminOrdersPage() {
               ) : (
                 <>
                   <div className="rounded-2xl border border-border border-l-4 border-l-[#1a7c78] bg-background p-4 space-y-2 text-xs">
-                    <div className="font-black text-base text-foreground">
-                      {t(`services.${detail.order.serviceType}`)} · {t(`durations.${detail.order.durationType}`)}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="font-black text-base text-foreground">
+                        {t(`services.${detail.order.serviceType}`)} · {t(`durations.${detail.order.durationType}`)}
+                      </div>
+                      {(detail.order.orderMode === 'brigada' || (detail.order.workerCount ?? 1) > 1) && (
+                        <span className="rounded-md bg-[#102833] px-2 py-0.5 text-[11px] font-extrabold text-[#c6a15b]">
+                          {t('yandex.brigade_badge', { count: detail.order.workerCount || 15 })}
+                        </span>
+                      )}
                     </div>
+                    {detail.order.brigadeName && (
+                      <div className="font-bold text-[#1a7c78]">{detail.order.brigadeName}</div>
+                    )}
                     {detail.order.note && (
                       <div className="font-medium text-foreground">{detail.order.note}</div>
                     )}
@@ -347,18 +375,29 @@ export default function SuperAdminOrdersPage() {
                       )}
 
                       <select
-                        aria-label={t('super_admin.select_worker')}
+                        aria-label={t('super_admin.select_worker_or_brigade')}
                         value={assignWorkerId}
                         onChange={(e) => setAssignWorkerId(e.target.value)}
                         className="w-full min-h-[42px] rounded-xl border border-border bg-card px-3 text-xs font-bold"
                       >
-                        <option value="">{t('super_admin.select_worker')}</option>
-                        {workers.map((w) => (
-                          <option key={w.uid} value={w.uid}>
-                            {w.fullName}
-                            {w.district ? ` (${w.district})` : ''} — ★{Number(w.rating || 5).toFixed(1)}
-                          </option>
-                        ))}
+                        <option value="">{t('super_admin.select_worker_or_brigade')}</option>
+                        {brigades.length > 0 && (
+                          <optgroup label={t('super_admin.optgroup_brigades')}>
+                            {brigades.map((b) => (
+                              <option key={b.id} value={`brigade:${b.id}`}>
+                                {b.name} ({b.memberCount} kishi · {b.district})
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        <optgroup label={t('super_admin.optgroup_workers')}>
+                          {workers.map((w) => (
+                            <option key={w.uid} value={w.uid}>
+                              {w.fullName}
+                              {w.district ? ` (${w.district})` : ''} — ★{Number(w.rating || 5).toFixed(1)}
+                            </option>
+                          ))}
+                        </optgroup>
                       </select>
 
                       <div className="grid grid-cols-2 gap-2.5">

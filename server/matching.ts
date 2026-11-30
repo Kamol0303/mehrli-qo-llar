@@ -975,7 +975,7 @@ export function assignOrderToWorkerByAdmin(
       .prepare('SELECT active_order_id, lat, lng FROM ishchi_holati WHERE worker_id = ?')
       .get(params.workerId) as { active_order_id: string | null; lat: number | null; lng: number | null };
 
-    if (mode === 'direct' && workerGeo?.active_order_id && workerGeo.active_order_id !== params.orderId) {
+    if (mode === 'direct' && !params.brigade && workerGeo?.active_order_id && workerGeo.active_order_id !== params.orderId) {
       sqlite.exec('ROLLBACK');
       return {
         ok: false,

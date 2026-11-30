@@ -18,8 +18,10 @@ import {
   MapPin,
   Menu,
   MessageSquare,
+  Minus,
   Navigation,
   Phone,
+  Plus,
   Share2,
   ShieldAlert,
   ShieldCheck,
@@ -32,8 +34,10 @@ import {
 import { useAuth } from '../hooks/useAuth';
 import { api } from '../lib/api';
 import type {
+  Brigade,
   NearbyAnonWorker,
   OrderLifecycleStatus,
+  OrderMode,
   TariffRate,
   WorkerLiveStatus,
   WorkerOffer,
@@ -88,11 +92,15 @@ export default function YandexHomePage() {
   const [selectedDistrict, setSelectedDistrict] = useState('Samarqand shahar');
   const [gpsError, setGpsError] = useState(false);
 
-  // Tariffs & Nearby obfuscated workers
+  // Tariffs, Brigades & Nearby obfuscated workers
   const [rates, setRates] = useState<TariffRate[]>([]);
+  const [brigades, setBrigades] = useState<Brigade[]>([]);
   const [nearbyWorkers, setNearbyWorkers] = useState<NearbyAnonWorker[]>([]);
 
   // Employer ordering form
+  const [orderMode, setOrderMode] = useState<OrderMode>('single');
+  const [workerCount, setWorkerCount] = useState<number>(15);
+  const [selectedBrigadeId, setSelectedBrigadeId] = useState<string | null>(null);
   const [serviceType, setServiceType] = useState<YandexServiceType>('house_cleaning');
   const [durationType, setDurationType] = useState<YandexDurationType>('half_day');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card_soon'>('cash');
@@ -126,13 +134,35 @@ export default function YandexHomePage() {
     }, 3500);
   }, []);
 
-  // Load tariffs on mount
+  // Load tariffs and active brigades on mount
   useEffect(() => {
     api.tariffs
       .list()
       .then((res) => setRates(res.rates))
       .catch(() => undefined);
+    api.brigades
+      .list()
+      .then((res) => setBrigades(res.brigades || []))
+      .catch(() => undefined);
   }, []);
+
+  const sortedBrigades = useMemo(() => {
+    return [...brigades].sort((a, b) => {
+      const aMatch = a.serviceType === serviceType ? 0 : a.serviceType === 'other' ? 1 : 2;
+      const bMatch = b.serviceType === serviceType ? 0 : b.serviceType === 'other' ? 1 : 2;
+      if (aMatch !== bMatch) return aMatch - bMatch;
+      return b.rating - a.rating || b.memberCount - a.memberCount;
+    });
+  }, [brigades, serviceType]);
+
+  const currentUnitPrice = useMemo(() => {
+    const found = rates.find((r) => r.serviceType === serviceType && r.durationType === durationType);
+    if (found) return found.rateSom;
+    return durationType === 'hourly' ? 60000 : durationType === 'half_day' ? 180000 : 320000;
+  }, [rates, serviceType, durationType]);
+
+  const safeWorkerCount = Math.max(2, Math.min(100, Math.round(Number(workerCount) || 15)));
+  const estimatedTotalPrice = orderMode === 'brigada' ? currentUnitPrice * safeWorkerCount : currentUnitPrice;
 
   // Locate current GPS position cleanly
   const locateMe = useCallback(async () => {
@@ -324,6 +354,9 @@ export default function YandexHomePage() {
         addressText: addressText.trim() || undefined,
         district: selectedDistrict,
         note: orderNote.trim() || undefined,
+        orderMode,
+        workerCount: orderMode === 'brigada' ? safeWorkerCount : 1,
+        brigadeId: orderMode === 'brigada' && selectedBrigadeId ? selectedBrigadeId : undefined,
       });
       setActiveOrder(res.order);
       setAddressText('');
@@ -663,12 +696,22 @@ export default function YandexHomePage() {
             activeOffer ? (
               /* INCOMING OFFER CARD */
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs font-bold text-[#1a7c78]">{t('yandex.incoming_offer')}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="text-xs font-bold text-[#1a7c78]">{t('yandex.incoming_offer')}</p>
+                      {(activeOffer.orderMode === 'brigada' || (activeOffer.workerCount ?? 1) > 1) && (
+                        <span className="rounded-md bg-[#102833] px-2 py-0.5 text-[10px] font-extrabold text-[#c6a15b]">
+                          {t('yandex.brigade_badge', { count: activeOffer.workerCount || 15 })}
+                        </span>
+                      )}
+                    </div>
                     <h2 className="text-lg font-extrabold text-foreground">
                       {t(`services.${activeOffer.serviceType}`)} · {t(`durations.${activeOffer.durationType}`)}
                     </h2>
+                    {activeOffer.brigadeName && (
+                      <p className="text-xs font-bold text-[#1a7c78]">{activeOffer.brigadeName}</p>
+                    )}
                   </div>
                   <div className="text-right tabular-nums">
                     <span className="text-sm font-extrabold text-[#102833] dark:text-white">
@@ -715,12 +758,22 @@ export default function YandexHomePage() {
               <div className="space-y-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-bold text-[#1a7c78]">
-                      {t(`yandex.status_${activeOrder.status}`)}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="text-xs font-bold text-[#1a7c78]">
+                        {t(`yandex.status_${activeOrder.status}`)}
+                      </p>
+                      {(activeOrder.orderMode === 'brigada' || (activeOrder.workerCount ?? 1) > 1) && (
+                        <span className="rounded-md bg-[#102833] px-2 py-0.5 text-[10px] font-extrabold text-[#c6a15b]">
+                          {t('yandex.brigade_badge', { count: activeOrder.workerCount || 15 })}
+                        </span>
+                      )}
+                    </div>
                     <h2 className="text-lg font-extrabold text-foreground">
                       {t(`services.${activeOrder.serviceType}`)} · {t(`durations.${activeOrder.durationType}`)}
                     </h2>
+                    {activeOrder.brigadeName && (
+                      <p className="text-xs font-bold text-[#1a7c78]">{activeOrder.brigadeName}</p>
+                    )}
                   </div>
                   <p className="text-sm font-extrabold tabular-nums">{formatSom(activeOrder.agreedRate, i18n.language)}</p>
                 </div>
@@ -946,12 +999,22 @@ export default function YandexHomePage() {
             <div className="space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold text-[#1a7c78]">
-                    {t(`yandex.status_${activeOrder.status}`)}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="text-xs font-bold text-[#1a7c78]">
+                      {t(`yandex.status_${activeOrder.status}`)}
+                    </p>
+                    {(activeOrder.orderMode === 'brigada' || (activeOrder.workerCount ?? 1) > 1) && (
+                      <span className="rounded-md bg-[#102833] px-2 py-0.5 text-[10px] font-extrabold text-[#c6a15b]">
+                        {t('yandex.brigade_badge', { count: activeOrder.workerCount || 15 })}
+                      </span>
+                    )}
+                  </div>
                   <h2 className="text-lg font-extrabold text-foreground">
                     {t(`services.${activeOrder.serviceType}`)} · {t(`durations.${activeOrder.durationType}`)}
                   </h2>
+                  {activeOrder.brigadeName && (
+                    <p className="text-xs font-bold text-[#1a7c78]">{activeOrder.brigadeName}</p>
+                  )}
                 </div>
                 <p className="text-sm font-extrabold tabular-nums">{formatSom(activeOrder.recommendedRate, i18n.language)}</p>
               </div>
@@ -961,10 +1024,16 @@ export default function YandexHomePage() {
                   <div className="p-4 rounded-2xl bg-secondary/45 flex items-center gap-3">
                     <Loader2 className="w-6 h-6 animate-spin text-[#1a7c78] shrink-0" />
                     <div>
-                      <p className="text-sm font-bold text-foreground">{t('yandex.searching_title')}</p>
+                      <p className="text-sm font-bold text-foreground">
+                        {activeOrder.orderMode === 'brigada'
+                          ? t('yandex.brigade_searching_title', { count: activeOrder.workerCount || 15 })
+                          : t('yandex.searching_title')}
+                      </p>
                       <p className="text-xs text-muted-foreground tabular-nums">
-                        {t('yandex.searching_radius', { radius: activeOrder.currentRadiusKm })}
-                        {activeOrder.status === 'taklif_yuborildi' ? ` · ${t('yandex.offer_sent_hint')}` : ''}
+                        {activeOrder.brigadeName
+                          ? `${activeOrder.brigadeName} · `
+                          : `${t('yandex.searching_radius', { radius: activeOrder.currentRadiusKm })}`}
+                        {activeOrder.status === 'taklif_yuborildi' ? `${activeOrder.brigadeName ? '' : ' · '}${t('yandex.offer_sent_hint')}` : ''}
                       </p>
                     </div>
                   </div>
@@ -1110,10 +1179,170 @@ export default function YandexHomePage() {
                 </div>
               )}
 
-              {nearbyWorkers.length > 0 && (
+              {nearbyWorkers.length > 0 && orderMode === 'single' && (
                 <p className="text-[11px] font-medium text-muted-foreground tabular-nums">
                   {t('yandex.nearby_workers_count', { count: nearbyWorkers.length })}
                 </p>
+              )}
+
+              {/* Order Mode Segmented Toggle: Single Worker vs Brigade (Team 15-20+) */}
+              <div
+                role="tablist"
+                aria-label={t('yandex.mode_brigade')}
+                className="grid grid-cols-2 gap-1.5 rounded-2xl bg-secondary/60 p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={orderMode === 'single'}
+                  onClick={() => setOrderMode('single')}
+                  className={`min-h-[40px] rounded-xl px-3 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all ${
+                    orderMode === 'single'
+                      ? 'bg-[#102833] text-white shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <User className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('yandex.mode_single')}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={orderMode === 'brigada'}
+                  onClick={() => setOrderMode('brigada')}
+                  className={`min-h-[40px] rounded-xl px-3 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all ${
+                    orderMode === 'brigada'
+                      ? 'bg-[#1a7c78] text-white shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('yandex.mode_brigade')}</span>
+                </button>
+              </div>
+
+              {/* Brigade Configuration Panel */}
+              {orderMode === 'brigada' && (
+                <div className="rounded-2xl border border-[#1a7c78]/35 bg-[#1a7c78]/5 p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-foreground">
+                      {t('yandex.brigade_workers_count_label')}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label="-1"
+                        onClick={() => setWorkerCount((c) => Math.max(2, (Number(c) || 15) - 1))}
+                        className="h-7 w-7 rounded-lg border border-border bg-card flex items-center justify-center text-foreground hover:bg-secondary"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <input
+                        type="number"
+                        min={2}
+                        max={100}
+                        aria-label={t('yandex.brigade_workers_count_label')}
+                        value={workerCount}
+                        onChange={(e) => setWorkerCount(Number(e.target.value))}
+                        className="w-14 h-7 rounded-lg border border-border bg-card text-center text-xs font-extrabold tabular-nums"
+                      />
+                      <button
+                        type="button"
+                        aria-label="+1"
+                        onClick={() => setWorkerCount((c) => Math.min(100, (Number(c) || 15) + 1))}
+                        className="h-7 w-7 rounded-lg border border-border bg-card flex items-center justify-center text-foreground hover:bg-secondary"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[5, 10, 15, 20].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setWorkerCount(preset)}
+                        className={`min-h-[34px] rounded-xl border text-xs font-extrabold tabular-nums transition-colors ${
+                          safeWorkerCount === preset
+                            ? 'border-[#102833] bg-[#102833] text-white'
+                            : 'border-border bg-card text-foreground hover:bg-secondary'
+                        }`}
+                      >
+                        {t('yandex.brigade_workers_short', { count: preset })}
+                      </button>
+                    ))}
+                  </div>
+
+                  {sortedBrigades.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-bold text-muted-foreground">
+                        {t('yandex.brigade_select_label')}
+                      </p>
+                      <div className="max-h-36 overflow-y-auto space-y-1.5 pr-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBrigadeId(null)}
+                          className={`w-full rounded-xl border p-2 text-left transition-all ${
+                            selectedBrigadeId === null
+                              ? 'border-[#1a7c78] bg-card ring-1 ring-[#1a7c78]/40'
+                              : 'border-border bg-card/70 hover:bg-card'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold text-foreground">
+                              {t('yandex.brigade_any_option', { count: safeWorkerCount })}
+                            </span>
+                            {selectedBrigadeId === null && (
+                              <CheckCircle2 className="w-4 h-4 text-[#1a7c78] shrink-0" />
+                            )}
+                          </div>
+                          <p className="text-[10px] text-muted-foreground mt-0.5">
+                            {t('yandex.brigade_any_desc')}
+                          </p>
+                        </button>
+
+                        {sortedBrigades.map((b) => {
+                          const active = selectedBrigadeId === b.id;
+                          return (
+                            <button
+                              key={b.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedBrigadeId(b.id);
+                                setWorkerCount(b.memberCount);
+                              }}
+                              className={`w-full rounded-xl border p-2 text-left transition-all ${
+                                active
+                                  ? 'border-[#1a7c78] bg-card ring-1 ring-[#1a7c78]/40'
+                                  : 'border-border bg-card/70 hover:bg-card'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-extrabold text-foreground truncate">
+                                  {b.name}
+                                </span>
+                                <span className="shrink-0 rounded-md bg-[#102833] px-1.5 py-0.5 text-[10px] font-extrabold text-[#c6a15b] tabular-nums">
+                                  {t('yandex.brigade_workers_short', { count: b.memberCount })}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground mt-0.5">
+                                <span className="font-semibold text-[#1a7c78]">{t(`services.${b.serviceType}`)}</span>
+                                <span>·</span>
+                                <span>{b.district}</span>
+                                <span>·</span>
+                                <span className="tabular-nums font-bold text-foreground">★ {b.rating.toFixed(1)}</span>
+                              </div>
+                              {b.specialtyNote && (
+                                <p className="text-[10px] text-muted-foreground truncate mt-0.5">{b.specialtyNote}</p>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
 
               {/* Step 1: 6 Service Cards */}
@@ -1223,14 +1452,33 @@ export default function YandexHomePage() {
               </div>
 
               {/* Step 4: Sticky Primary CTA always pinned above fold */}
-              <div className="sticky -bottom-4 md:-bottom-5 -mx-4 md:-mx-5 px-4 md:px-5 pt-2.5 pb-4 md:pb-5 bg-card/98 backdrop-blur-xl border-t border-border/60">
+              <div className="sticky -bottom-4 md:-bottom-5 -mx-4 md:-mx-5 px-4 md:px-5 pt-2.5 pb-4 md:pb-5 bg-card/98 backdrop-blur-xl border-t border-border/60 space-y-1.5">
+                {orderMode === 'brigada' && (
+                  <div className="flex items-center justify-between text-[11px] font-bold tabular-nums px-1">
+                    <span className="text-muted-foreground">
+                      {t('yandex.brigade_total_breakdown', {
+                        count: safeWorkerCount,
+                        unit: formatSom(currentUnitPrice, i18n.language),
+                      })}
+                    </span>
+                    <span className="text-foreground font-extrabold">
+                      {formatSom(estimatedTotalPrice, i18n.language)}
+                    </span>
+                  </div>
+                )}
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleCreateOrder()}
                   className="w-full min-h-[50px] px-4 rounded-2xl bg-[#1a7c78] hover:bg-[#156865] text-white font-extrabold text-sm shadow-lg shadow-[#1a7c78]/25 flex items-center justify-center transition-all disabled:opacity-60"
                 >
-                  <span>{user ? t('yandex.find_worker') : t('common.register')}</span>
+                  <span>
+                    {!user
+                      ? t('common.register')
+                      : orderMode === 'brigada'
+                        ? t('yandex.brigade_call_cta', { count: safeWorkerCount })
+                        : t('yandex.find_worker')}
+                  </span>
                 </button>
               </div>
             </div>

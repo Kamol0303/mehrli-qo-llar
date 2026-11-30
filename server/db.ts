@@ -2396,7 +2396,7 @@ export class AppDatabase {
       );
       const workers = this.listUsers().filter((u) => u.role === 'worker');
       const employers = this.listUsers().filter((u) => u.role === 'employer');
-      if (workers.length < 15) return;
+      if (workers.length === 0) return;
 
       const brigadeTemplates: Array<{
         id: string;
@@ -2543,10 +2543,11 @@ export class AppDatabase {
           let cursor = 0;
           brigadeTemplates.forEach((tpl, idx) => {
             const members: StoredUser[] = [];
-            for (let m = 0; m < tpl.memberCount; m += 1) {
+            const uniqueCount = Math.min(tpl.memberCount, workers.length);
+            for (let m = 0; m < uniqueCount; m += 1) {
               members.push(workers[(cursor + m) % workers.length]);
             }
-            cursor = (cursor + tpl.memberCount) % workers.length;
+            cursor = (cursor + uniqueCount) % workers.length;
             const leader = members[0];
             const memberIds = members.map((u) => u.id);
 
