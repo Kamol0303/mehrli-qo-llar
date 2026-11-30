@@ -21,7 +21,7 @@ export default function DrawerPageShell({
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/xarita')}
             className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-border bg-background text-foreground hover:bg-secondary transition-colors"
             aria-label={t('common.back')}
           >

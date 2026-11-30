@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { goBack } from './lib/goBack';
 import AppDialogHost from './components/AppDialogHost';
 import OnboardingFlow from './pages/OnboardingFlow';
+import GovernmentPortalHomePage from './pages/GovernmentPortalHomePage';
 import YandexHomePage from './pages/YandexHomePage';
 import SuperAdminLogin from './pages/SuperAdminLogin';
 import ProfilePage from './pages/ProfilePage';
@@ -90,8 +91,11 @@ function SplashScreen() {
 function AppRoutes({ mobile }: { mobile: boolean }) {
   return (
     <Routes>
-      <Route path="/" element={<YandexHomePage />} />
+      <Route path="/" element={<GovernmentPortalHomePage />} />
       <Route path="/home" element={<Navigate to="/" replace />} />
+      <Route path="/xarita" element={<YandexHomePage />} />
+      <Route path="/map" element={<YandexHomePage />} />
+      <Route path="/buyurtma" element={<YandexHomePage />} />
       <Route path="/auth" element={<OnboardingFlow />} />
       <Route path="/login" element={<Navigate to="/auth" replace />} />
       <Route path="/super-admin-login" element={<SuperAdminLogin />} />
@@ -140,12 +144,12 @@ function AppRoutes({ mobile }: { mobile: boolean }) {
       <Route path="/verification" element={<ProtectedRoute><VerificationPage /></ProtectedRoute>} />
 
       {/* Redirect old worker/employer dashboard routes cleanly to fullscreen map / history */}
-      <Route path="/worker/dashboard" element={<Navigate to="/" replace />} />
-      <Route path="/worker/nearby-jobs" element={<Navigate to="/" replace />} />
+      <Route path="/worker/dashboard" element={<Navigate to="/xarita" replace />} />
+      <Route path="/worker/nearby-jobs" element={<Navigate to="/xarita" replace />} />
       <Route path="/worker/contracts" element={<Navigate to="/orders-history" replace />} />
       <Route path="/my-work" element={<Navigate to="/orders-history" replace />} />
-      <Route path="/employer/dashboard" element={<Navigate to="/" replace />} />
-      <Route path="/employer/nearby-workers" element={<Navigate to="/" replace />} />
+      <Route path="/employer/dashboard" element={<Navigate to="/xarita" replace />} />
+      <Route path="/employer/nearby-workers" element={<Navigate to="/xarita" replace />} />
       <Route path="/employer/contracts" element={<Navigate to="/orders-history" replace />} />
 
       {/* Legacy admin routes (web-only enforced inside RoleProtectedRoute) */}

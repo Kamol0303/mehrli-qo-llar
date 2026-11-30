@@ -122,7 +122,7 @@ export default function OnboardingFlow() {
     }
 
     if (profile.onboardingCompleted) {
-      navigate('/', { replace: true });
+      navigate('/xarita', { replace: true });
       return;
     }
 
@@ -213,7 +213,7 @@ export default function OnboardingFlow() {
         navigate('/super-admin/dashboard', { replace: true });
         return;
       }
-      navigate('/', { replace: true });
+      navigate('/xarita', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : t('auth.err_login_failed'));
     } finally {
@@ -265,7 +265,7 @@ export default function OnboardingFlow() {
         navigate('/super-admin/dashboard', { replace: true });
         return;
       }
-      navigate('/', { replace: true });
+      navigate('/xarita', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : t('auth.err_register_failed'));
     } finally {
@@ -425,9 +425,9 @@ export default function OnboardingFlow() {
         permissionsAcknowledged: true,
       });
       await refreshProfile();
-      navigate('/', { replace: true });
+      navigate('/xarita', { replace: true });
     } catch {
-      navigate('/', { replace: true });
+      navigate('/xarita', { replace: true });
     } finally {
       setBusy(false);
     }

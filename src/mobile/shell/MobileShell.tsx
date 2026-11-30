@@ -18,6 +18,9 @@ export default function MobileShell({ children }: { children: React.ReactNode })
   const isYandexRoute =
     location.pathname === '/' ||
     location.pathname === '/home' ||
+    location.pathname === '/xarita' ||
+    location.pathname === '/map' ||
+    location.pathname === '/buyurtma' ||
     location.pathname.startsWith('/auth') ||
     location.pathname.startsWith('/orders-history') ||
     location.pathname.startsWith('/trusted-contacts') ||

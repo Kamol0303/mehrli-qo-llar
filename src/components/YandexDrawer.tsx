@@ -7,6 +7,7 @@ import {
   Globe,
   HelpCircle,
   History,
+  Home,
   LogOut,
   Shield,
   ShieldCheck,
@@ -112,6 +113,14 @@ export default function YandexDrawer({
         </div>
 
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+          <Link
+            to="/"
+            onClick={onClose}
+            className="flex items-center gap-3.5 min-h-[48px] px-4 py-3 rounded-2xl text-sm font-semibold text-foreground hover:bg-secondary transition-colors"
+          >
+            <Home className="w-5 h-5 text-[#1a7c78] shrink-0" />
+            <span className="truncate">{t('common.home')}</span>
+          </Link>
           {links.map((item) => (
             <Link
               key={item.to}

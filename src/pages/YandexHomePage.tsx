@@ -60,6 +60,7 @@ import YandexGoMap from '../components/map/YandexGoMap';
 import YandexDrawer from '../components/YandexDrawer';
 import { useRealtimeEvents } from '../hooks/useRealtimeEvents';
 import { getDistrictKey } from '../lib/utils';
+import { resolveInitialDistrictPreset, resolveInitialServiceParam } from '../lib/portalHomeData';
 
 function ServiceIcon({ name, className = 'w-5 h-5' }: { name: string; className?: string }) {
   switch (name) {
@@ -83,17 +84,33 @@ export default function YandexHomePage() {
   const { user, profile, refreshProfile, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const autostart = new URLSearchParams(location.search).get('autostart') === '1';
+  const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const autostart = searchParams.get('autostart') === '1';
+  const initialServicePreset = useMemo(
+    () => resolveInitialServiceParam(searchParams.get('service')),
+    [searchParams],
+  );
+  const initialDistrictPreset = useMemo(
+    () => resolveInitialDistrictPreset(searchParams.get('district')),
+    [searchParams],
+  );
+  const hasExplicitDistrictRef = useRef(Boolean(initialDistrictPreset));
 
   const isWorker = profile?.role === 'worker';
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
   // Map & GPS coordinates
-  const [mapCenter, setMapCenter] = useState<[number, number]>(SAMARKAND_DEFAULT_COORDS);
+  const [mapCenter, setMapCenter] = useState<[number, number]>(() =>
+    initialDistrictPreset ? [initialDistrictPreset.lat, initialDistrictPreset.lng] : SAMARKAND_DEFAULT_COORDS,
+  );
   const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
-  const [selectedPin, setSelectedPin] = useState<[number, number]>(SAMARKAND_DEFAULT_COORDS);
-  const [selectedDistrict, setSelectedDistrict] = useState('Samarqand shahar');
+  const [selectedPin, setSelectedPin] = useState<[number, number]>(() =>
+    initialDistrictPreset ? [initialDistrictPreset.lat, initialDistrictPreset.lng] : SAMARKAND_DEFAULT_COORDS,
+  );
+  const [selectedDistrict, setSelectedDistrict] = useState(() =>
+    initialDistrictPreset ? initialDistrictPreset.name : 'Samarqand shahar',
+  );
   const [gpsError, setGpsError] = useState(false);
 
   // Tariffs, Brigades & Nearby obfuscated workers
@@ -105,7 +122,7 @@ export default function YandexHomePage() {
   const [orderMode, setOrderMode] = useState<OrderMode>('single');
   const [workerCount, setWorkerCount] = useState<number>(15);
   const [selectedBrigadeId, setSelectedBrigadeId] = useState<string | null>(null);
-  const [serviceType, setServiceType] = useState<YandexServiceType>('house_cleaning');
+  const [serviceType, setServiceType] = useState<YandexServiceType>(() => initialServicePreset ?? 'house_cleaning');
   const [durationType, setDurationType] = useState<YandexDurationType>('half_day');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card_soon'>('cash');
   const [addressText, setAddressText] = useState('');
@@ -210,7 +227,24 @@ export default function YandexHomePage() {
   }, []);
 
   useEffect(() => {
-    void locateMe();
+    if (initialServicePreset) {
+      setServiceType(initialServicePreset);
+    }
+  }, [initialServicePreset]);
+
+  useEffect(() => {
+    if (initialDistrictPreset) {
+      const next: [number, number] = [initialDistrictPreset.lat, initialDistrictPreset.lng];
+      setSelectedDistrict(initialDistrictPreset.name);
+      setSelectedPin(next);
+      setMapCenter(next);
+    }
+  }, [initialDistrictPreset]);
+
+  useEffect(() => {
+    if (!hasExplicitDistrictRef.current) {
+      void locateMe();
+    }
   }, [locateMe]);
 
   // Load active order & worker status

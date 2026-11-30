@@ -137,7 +137,7 @@ function BrandLogoAvatar({ alt, sizeClass = 'h-7 w-7' }: { alt: string; sizeClas
 export default function ChatAssistant() {
   const { i18n } = useTranslation();
   const { pathname } = useLocation();
-  const isHomeMap = pathname === '/';
+  const isHomeMap = pathname === '/xarita' || pathname === '/map' || pathname === '/buyurtma';
   const rawLang = (i18n.language || 'uz').slice(0, 2).toLowerCase();
   const lang: LangCode = rawLang === 'ru' || rawLang === 'en' ? rawLang : 'uz';
   const copy = ASSISTANT_COPY[lang];
