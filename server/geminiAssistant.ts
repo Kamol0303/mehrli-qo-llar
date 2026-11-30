@@ -2,6 +2,8 @@ import { GoogleGenAI, ThinkingLevel, type Content } from '@google/genai';
 import type { AppDatabase } from './db';
 
 export const GEMINI_ASSISTANT_MODEL = 'gemini-4-hydrogen';
+export const GEMINI_EXPRESS_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
+export const GEMINI_VERTEX_COMPAT_MODEL = 'gemini-2.5-flash';
 
 export interface AssistantHistoryItem {
   role: string;
@@ -23,6 +25,10 @@ export function getConfiguredGeminiApiKey(): string | null {
 
 export function hasGeminiApiKey(): boolean {
   return getConfiguredGeminiApiKey() !== null;
+}
+
+export function isVertexExpressApiKey(apiKey: string): boolean {
+  return apiKey.trim().startsWith('AQ.');
 }
 
 export function collectGroundedStats(db: AppDatabase): GroundedPlatformStats {
@@ -91,7 +97,6 @@ export function buildConversationContents(
       const text = typeof item.content === 'string' ? item.content.trim() : '';
       if (!text) continue;
       const role = item.role === 'assistant' || item.role === 'model' ? 'model' : 'user';
-      // Ensure conversation starts with a user turn when providing prior history
       if (contents.length === 0 && role === 'model') continue;
       contents.push({
         role,
@@ -114,6 +119,38 @@ export class GeminiConfigError extends Error {
     this.name = 'GeminiConfigError';
     this.statusCode = statusCode;
   }
+}
+
+async function callGeminiOnce(params: {
+  apiKey: string;
+  vertexai: boolean;
+  model: string;
+  contents: Content[];
+  systemInstruction: string;
+  useThinkingConfig: boolean;
+}) {
+  const ai = new GoogleGenAI({
+    vertexai: params.vertexai,
+    apiKey: params.apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+
+  return ai.models.generateContent({
+    model: params.model,
+    contents: params.contents,
+    config: params.useThinkingConfig
+      ? {
+          systemInstruction: params.systemInstruction,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        }
+      : {
+          systemInstruction: params.systemInstruction,
+        },
+  });
 }
 
 export async function generateGeminiAssistantReply(params: {
@@ -148,52 +185,55 @@ export async function generateGeminiAssistantReply(params: {
   const systemInstruction = buildPlatformSystemInstruction(params.lang, stats);
   const contents = buildConversationContents(params.history, params.message);
 
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
+  // AQ.* keys are Google Cloud / Vertex AI Express API keys; AIza* keys use Gemini Developer API.
+  const primaryVertex = isVertexExpressApiKey(apiKey);
+  const attempts: Array<{ vertexai: boolean; model: string; useThinkingConfig: boolean }> = primaryVertex
+    ? [
+        { vertexai: true, model: GEMINI_ASSISTANT_MODEL, useThinkingConfig: true },
+        { vertexai: true, model: GEMINI_VERTEX_COMPAT_MODEL, useThinkingConfig: false },
+        { vertexai: true, model: GEMINI_EXPRESS_FALLBACK_MODEL, useThinkingConfig: true },
+        { vertexai: false, model: GEMINI_ASSISTANT_MODEL, useThinkingConfig: true },
+      ]
+    : [
+        { vertexai: false, model: GEMINI_ASSISTANT_MODEL, useThinkingConfig: true },
+        { vertexai: false, model: GEMINI_EXPRESS_FALLBACK_MODEL, useThinkingConfig: true },
+        { vertexai: false, model: GEMINI_VERTEX_COMPAT_MODEL, useThinkingConfig: false },
+      ];
 
-  try {
-    const response = await ai.models.generateContent({
-      model: GEMINI_ASSISTANT_MODEL,
-      contents,
-      config: {
+  let lastErr: unknown = null;
+  let usedModel = GEMINI_ASSISTANT_MODEL;
+  let response: Awaited<ReturnType<typeof callGeminiOnce>> | null = null;
+
+  for (const attempt of attempts) {
+    try {
+      usedModel = attempt.model;
+      response = await callGeminiOnce({
+        apiKey,
+        vertexai: attempt.vertexai,
+        model: attempt.model,
+        contents,
         systemInstruction,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      },
-    });
-
-    const reply = (response.text ?? '').trim();
-    if (!reply) {
-      throw new Error('Empty response from Gemini');
+        useThinkingConfig: attempt.useThinkingConfig,
+      });
+      lastErr = null;
+      break;
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(
+        `[Gemini Assistant] attempt failed (vertexai=${attempt.vertexai}, model=${attempt.model}):`,
+        msg.slice(0, 300),
+      );
     }
+  }
 
-    const usageMeta = response.usageMetadata;
-    const promptTokens = Number(usageMeta?.promptTokenCount ?? 0);
-    const completionTokens = Number(usageMeta?.candidatesTokenCount ?? 0);
-    const totalTokens = Number(usageMeta?.totalTokenCount ?? promptTokens + completionTokens);
-
-    return {
-      engine: 'Gemini API',
-      model: GEMINI_ASSISTANT_MODEL,
-      lang: params.lang,
-      reply,
-      latency_ms: Date.now() - startedAt,
-      usage: {
-        prompt_tokens: promptTokens,
-        completion_tokens: completionTokens,
-        total_tokens: totalTokens,
-      },
-      grounded_stats: stats as unknown as Record<string, unknown>,
-      generated_at: new Date().toISOString(),
-    };
-  } catch (err) {
-    const raw = err instanceof Error ? err.message : String(err);
+  if (!response) {
+    const raw = lastErr instanceof Error ? lastErr.message : String(lastErr ?? 'Gemini API error');
     const lower = raw.toLowerCase();
+    const errStatus =
+      lastErr && typeof lastErr === 'object' && 'status' in lastErr
+        ? String((lastErr as { status: unknown }).status)
+        : '';
     if (
       lower.includes('api_key_invalid') ||
       lower.includes('api key not valid') ||
@@ -203,11 +243,11 @@ export async function generateGeminiAssistantReply(params: {
     ) {
       throw new GeminiConfigError(
         params.lang === 'ru'
-          ? 'Недействительный GEMINI_API_KEY. Проверьте ключ в Settings > Secrets.'
+          ? `Недействительный GEMINI_API_KEY (${errStatus || '403'}). Проверьте ключ в Settings > Secrets.`
           : params.lang === 'en'
-            ? 'Invalid GEMINI_API_KEY. Please verify the key in Settings > Secrets.'
-            : 'GEMINI_API_KEY noto‘g‘ri yoki ruxsati yo‘q. Settings > Secrets bo‘limidan kalitni tekshiring.',
-        502,
+            ? `Invalid GEMINI_API_KEY (${errStatus || '403'}). Please verify the key in Settings > Secrets.`
+            : `GEMINI_API_KEY noto‘g‘ri yoki ruxsati yo‘q (${errStatus || '403'}). Settings > Secrets bo‘limidan kalitni tekshiring.`,
+        503,
       );
     }
     if (lower.includes('resource_exhausted') || lower.includes('429') || lower.includes('quota')) {
@@ -220,6 +260,31 @@ export async function generateGeminiAssistantReply(params: {
         429,
       );
     }
-    throw err;
+    throw lastErr instanceof Error ? lastErr : new Error(raw);
   }
+
+  const reply = (response.text ?? '').trim();
+  if (!reply) {
+    throw new Error('Empty response from Gemini');
+  }
+
+  const usageMeta = response.usageMetadata;
+  const promptTokens = Number(usageMeta?.promptTokenCount ?? 0);
+  const completionTokens = Number(usageMeta?.candidatesTokenCount ?? 0);
+  const totalTokens = Number(usageMeta?.totalTokenCount ?? promptTokens + completionTokens);
+
+  return {
+    engine: 'Gemini API',
+    model: usedModel,
+    lang: params.lang,
+    reply,
+    latency_ms: Date.now() - startedAt,
+    usage: {
+      prompt_tokens: promptTokens,
+      completion_tokens: completionTokens,
+      total_tokens: totalTokens,
+    },
+    grounded_stats: stats as unknown as Record<string, unknown>,
+    generated_at: new Date().toISOString(),
+  };
 }

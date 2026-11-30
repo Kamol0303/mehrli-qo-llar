@@ -11,7 +11,13 @@ import {
   buildPlatformSystemInstruction,
   getConfiguredGeminiApiKey,
   hasGeminiApiKey,
+  isVertexExpressApiKey,
 } from '../server/geminiAssistant';
+
+test('isVertexExpressApiKey detects AQ. Express keys vs AIza keys', () => {
+  assert.equal(isVertexExpressApiKey('AQ.sample_express_key'), true);
+  assert.equal(isVertexExpressApiKey('AIzaSySampleKey'), false);
+});
 
 test('Gemini assistant pure helpers format history, ignore leading model welcome, and ground stats', () => {
   const contents = buildConversationContents(
