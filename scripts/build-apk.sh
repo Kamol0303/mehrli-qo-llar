@@ -77,7 +77,7 @@ if [[ ! -d "$ROOT/node_modules" ]]; then
 fi
 
 # Note: vite.config.ts uses envPrefix: 'PUBLIC_'!
-DEFAULT_API_URL="https://ais-pre-qklrabiwvmysvkgylkte2l-105846898450.asia-southeast1.run.app/api"
+DEFAULT_API_URL="https://mexrliqollar.uz/api"
 if [[ -f "$ROOT/.env.capacitor" ]]; then
   set -a
   # shellcheck disable=SC1091
