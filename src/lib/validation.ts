@@ -36,11 +36,11 @@ export function validatePhoneNumber(phone: string): ValidationError {
   const digits = normalized.replace(/\D/g, '');
 
   if (!digits.startsWith('998')) {
-    return { isValid: false, error: 'Telefon +998 bilan boshlanishi kerak' };
+    return { isValid: false, error: 'Telefon +998 bilan boşlanişi kerak' };
   }
 
   if (digits.length !== 12) {
-    return { isValid: false, error: "Telefon 9 ta raqamdan iborat bo'lishi kerak" };
+    return { isValid: false, error: "Telefon 9 ta raqamdan iborat bölişi kerak" };
   }
 
   return { isValid: true };
@@ -76,7 +76,7 @@ export function validateEmail(email: string): ValidationError {
   }
 
   if (!EMAIL_PATTERN.test(email.trim())) {
-    return { isValid: false, error: "Email noto'g'ri" };
+    return { isValid: false, error: "Email notöğri" };
   }
 
   return { isValid: true };
@@ -98,7 +98,7 @@ export function validateIdentifier(identifier: string): ValidationError {
   if (!phoneCheck.isValid) {
     return {
       isValid: false,
-      error: 'To‘g‘ri email manzili (example@mail.uz) yoki +998XXXXXXXXX telefon raqamini kiriting',
+      error: 'Töğri email manzili (example@mail.uz) yoki +998XXXXXXXXX telefon raqamini kiriting',
     };
   }
   return { isValid: true };
@@ -112,11 +112,11 @@ export function validateFullName(name: string): ValidationError {
   }
 
   if (trimmed.length < 2) {
-    return { isValid: false, error: "Ism kamida 2 ta harf bo'lishi kerak" };
+    return { isValid: false, error: "Ism kamida 2 ta harf bölişi kerak" };
   }
 
   if (!NAME_PATTERN.test(trimmed)) {
-    return { isValid: false, error: "Ism noto'g'ri" };
+    return { isValid: false, error: "Ism notöğri" };
   }
 
   return { isValid: true };

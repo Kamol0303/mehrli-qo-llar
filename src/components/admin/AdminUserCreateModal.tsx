@@ -27,7 +27,7 @@ export default function AdminUserCreateModal({
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [role, setRole] = useState<'worker' | 'employer'>(defaultRole);
-  const [district, setDistrict] = useState('Samarqand shahar');
+  const [district, setDistrict] = useState('Samarqand şahar');
   const [profession, setProfession] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [skillsText, setSkillsText] = useState('');
@@ -74,7 +74,7 @@ export default function AdminUserCreateModal({
         phoneNumber: normalizedPhone,
         role,
         region: 'Samarqand viloyati',
-        district: district.trim() || 'Samarqand shahar',
+        district: district.trim() || 'Samarqand şahar',
         profession: role === 'worker' ? profession.trim() || null : null,
         companyName: role === 'employer' ? companyName.trim() || null : null,
         skills: role === 'worker' ? skillsArray : [],

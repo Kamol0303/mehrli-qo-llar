@@ -32,9 +32,9 @@ export const ORDER_STATUS_MAP: Record<string, StatusMeta> = {
   },
   matching: {
     code: 'matching',
-    labelUz: 'Ishchi qidirilmoqda',
+    labelUz: 'Işçi qidirilmoqda',
     labelRu: 'Подбор исполнителя',
-    labelEn: 'Matching',
+    labelEn: 'Matçing',
     colorClass: 'text-indigo-700 dark:text-indigo-400',
     badgeBg: 'bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800',
   },
@@ -64,7 +64,7 @@ export const ORDER_STATUS_MAP: Record<string, StatusMeta> = {
   },
   on_the_way: {
     code: 'on_the_way',
-    labelUz: 'Yo‘lda',
+    labelUz: 'Yölda',
     labelRu: 'В пути',
     labelEn: 'On the way',
     colorClass: 'text-blue-700 dark:text-blue-400',
@@ -72,7 +72,7 @@ export const ORDER_STATUS_MAP: Record<string, StatusMeta> = {
   },
   started: {
     code: 'started',
-    labelUz: 'Ish boshlandi',
+    labelUz: 'Iş boşlandi',
     labelRu: 'Работа начата',
     labelEn: 'In Progress',
     colorClass: 'text-teal-700 dark:text-teal-400',

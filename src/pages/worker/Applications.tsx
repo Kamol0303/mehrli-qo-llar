@@ -56,7 +56,7 @@ export default function WorkerApplications() {
   }, [profile]);
 
   const handleComplete = async (appId: string) => {
-    if (!(await appConfirm(t('worker.dashboard.complete_confirm', { defaultValue: 'Ishni yakunladingizmi? Buyurtmachiga xabar yuboriladi.' })))) {
+    if (!(await appConfirm(t('worker.dashboard.complete_confirm', { defaultValue: 'Işni yakunladingizmi? Buyurtmaçiga xabar yuboriladi.' })))) {
       return;
     }
     setActionError(null);

@@ -143,7 +143,7 @@ export default function WorkerCard({ worker, price }: WorkerCardProps) {
 
       <div className="mb-3 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
         <p className="text-[10px] font-black tracking-wide text-slate-500">
-          {t('worker_profile.registered_phone', { defaultValue: 'Roʻyxatdagi telefon' })}
+          {t('worker_profile.registered_phone', { defaultValue: 'Röyxatdagi telefon' })}
         </p>
         <p className="text-base font-black text-slate-900">
           {phoneLabel || t('jobs.no_phone')}

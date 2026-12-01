@@ -162,7 +162,7 @@ export default function ContractPage() {
     // Header
     doc.setFontSize(24);
     doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    doc.text("Mehrli qo'llar", 105, 20, { align: 'center' });
+    doc.text("Mehrli qöllar", 105, 20, { align: 'center' });
     
     doc.setFontSize(16);
     doc.setTextColor(0, 0, 0);

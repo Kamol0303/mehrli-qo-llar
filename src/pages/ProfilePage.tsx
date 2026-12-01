@@ -66,9 +66,9 @@ export default function ProfilePage() {
     switch (level.toLowerCase()) {
       case 'professional': return t('auth.professional');
       case 'intermediate':
-      case 'oʻrta': return t('auth.intermediate');
+      case 'örta': return t('auth.intermediate');
       case 'beginner':
-      case 'boshlangʻich': return t('auth.beginner');
+      case 'boşlanğiç': return t('auth.beginner');
       default: return level;
     }
   };
@@ -182,7 +182,7 @@ export default function ProfilePage() {
                 <div className="bg-gray-50 rounded-3xl p-6 border border-gray-100">
                   <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">{t('worker_profile.contact')}</div>
                   <p className="text-[10px] font-black tracking-wide text-slate-500 mb-1">
-                    {t('worker_profile.registered_phone', { defaultValue: 'Roʻyxatdagi telefon' })}
+                    {t('worker_profile.registered_phone', { defaultValue: 'Röyxatdagi telefon' })}
                   </p>
                   <p className="text-lg font-black text-slate-900 mb-4">
                     {(worker.phoneNumber || '').trim() || t('jobs.no_phone')}
@@ -217,7 +217,7 @@ export default function ProfilePage() {
                   <div className="w-full bg-blue-200 h-2 rounded-full overflow-hidden">
                     <div 
                       className="bg-blue-500 h-full" 
-                      style={{ width: (worker.experienceLevel === 'Professional' || worker.experienceLevel === 'professional') ? '100%' : (worker.experienceLevel === 'Oʻrta' || worker.experienceLevel === 'intermediate') ? '60%' : '30%' }}
+                      style={{ width: (worker.experienceLevel === 'Professional' || worker.experienceLevel === 'professional') ? '100%' : (worker.experienceLevel === 'Örta' || worker.experienceLevel === 'intermediate') ? '60%' : '30%' }}
                     ></div>
                   </div>
                 </div>

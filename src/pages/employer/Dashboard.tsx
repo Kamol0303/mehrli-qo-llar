@@ -164,7 +164,7 @@ export default function EmployerDashboard() {
           ))}
         </div>
 
-        {/* Smart Matched Workers ("Sizga Mos Ishchilar") */}
+        {/* Smart Matched Workers ("Sizga Mos Işçilar") */}
         {recommendedWorkers.length > 0 && (
           <div className="space-y-4">
             <div className="flex items-center justify-between px-1">

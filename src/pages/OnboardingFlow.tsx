@@ -585,7 +585,7 @@ export default function OnboardingFlow() {
           <div className="flex items-center gap-3">
             <img
               src={BRAND_LOGO}
-              alt="Mehrli Qo'llar"
+              alt="Mehrli Qöllar"
               className="w-11 h-11 rounded-2xl object-contain bg-white p-1 border border-[#c6a15b]/50"
             />
             <div>
@@ -632,7 +632,7 @@ export default function OnboardingFlow() {
                 onClick={() => void chooseLanguage('uz')}
                 className="w-full min-h-[56px] flex items-center justify-between px-5 py-4 rounded-2xl border border-border bg-secondary/40 hover:border-primary hover:bg-primary/5 transition-all font-bold text-base"
               >
-                <span>O‘zbekcha</span>
+                <span>Özbekça</span>
                 <span className="text-xs text-muted-foreground">UZ</span>
               </button>
               <button

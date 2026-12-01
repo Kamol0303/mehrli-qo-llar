@@ -85,13 +85,13 @@ export const unsafeJobDetectionService = {
     if (!job.salary && !job.price) {
       issues.push('Ish haqi ko\'rsatilmagan');
       riskScore -= 15;
-      recommendations.push('Ish haqi aniqlang');
+      recommendations.push('Iş haqi aniqlang');
     } else if (job.salary || job.price) {
       const salary = (job.salary || job.price) as number;
       if (salary < MIN_REASONABLE_SALARY) {
         issues.push('Ish haqi juda past');
         riskScore -= 25;
-        recommendations.push('Ish haqi bazisi bo\'yicha qayta tiklang');
+        recommendations.push('Iş haqi bazisi bo\'yiça qayta tiklang');
       } else if (salary > MAX_REASONABLE_SALARY) {
         issues.push('Ish haqi noto\'g\'ri ko\'p (shubhali)');
         riskScore -= 20;
@@ -157,10 +157,10 @@ export const unsafeJobDetectionService = {
       recommendations.push('Bu ish xavfsiz ko\'rinadi');
     } else if (riskScore >= 40) {
       riskLevel = 'warning';
-      recommendations.push('Bu ishni olishdan oldin ehtiyot bilan tushunib oling');
+      recommendations.push('Bu işni olişdan oldin ehtiyot bilan tuşunib oling');
     } else {
       riskLevel = 'dangerous';
-      recommendations.push('Ushbu ishning xavfli bo\'lishi mumkin. Admin-ga xabar bering');
+      recommendations.push('Uşbu işning xavfli bo\'lişi mumkin. Admin-ga xabar bering');
     }
 
     return {

@@ -1736,7 +1736,7 @@ export const api = {
       const blob = await res.blob();
       const disposition = res.headers.get('Content-Disposition') || '';
       const match = /filename="?([^"]+)"?/i.exec(disposition);
-      const filename = match?.[1] || `mehrli-qollar-ishchilar-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      const filename = match?.[1] || `mehrli-qollar-işçilar-${new Date().toISOString().slice(0, 10)}.xlsx`;
       const count = Number(res.headers.get('X-Export-Count') || 0);
       return { blob, filename, count };
     },

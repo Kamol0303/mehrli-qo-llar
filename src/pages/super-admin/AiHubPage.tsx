@@ -41,18 +41,18 @@ const SERVICE_OPTIONS = [
   { value: 'childcare', label: 'Bola parvarishi' },
   { value: 'postpartum_care', label: 'Chilla parvarishi' },
   { value: 'elder_care', label: 'Keksalar parvarishi' },
-  { value: 'other', label: 'Boshqa uy xizmatlari' },
+  { value: 'other', label: 'Boşqa uy xizmatlari' },
 ];
 
 const DISTRICT_OPTIONS = [
   'all',
-  'Samarqand shahar',
+  'Samarqand şahar',
   'Urgut tumani',
-  'Kattaqo‘rg‘on tumani',
-  'Pastdarg‘om tumani',
+  'Kattaqörğon tumani',
+  'Pastdarğom tumani',
   'Toyloq tumani',
   'Jomboy tumani',
-  'Bulung‘ur tumani',
+  'Bulunğur tumani',
 ];
 
 export default function SuperAdminAiHubPage() {
@@ -346,7 +346,7 @@ export default function SuperAdminAiHubPage() {
                 name: 'XGBoost',
                 ver: statusData?.engines.xgboost.version || '...',
                 ready: Boolean(statusData?.ok),
-                sub: statusData?.engines.xgboost.trained ? 'Model o‘qitilgan' : 'Tayyor (auto-train)',
+                sub: statusData?.engines.xgboost.trained ? 'Model öqitilgan' : 'Tayyor (auto-train)',
               },
               {
                 key: 'prophet',
@@ -405,7 +405,7 @@ export default function SuperAdminAiHubPage() {
         <div className="flex flex-wrap gap-2 rounded-2xl border border-border bg-card p-1.5">
           {[
             { id: 'forecast' as const, label: 'Prophet + LSTM Prognoz', icon: TrendingUp },
-            { id: 'xgboost' as const, label: 'XGBoost AI Matching', icon: Users },
+            { id: 'xgboost' as const, label: 'XGBoost AI Matçing', icon: Users },
             { id: 'ocr' as const, label: 'Tesseract OCR (KYC)', icon: FileScan },
             { id: 'safety' as const, label: 'Xavfsizlik va SOS AI', icon: ShieldAlert },
             { id: 'llama' as const, label: 'Local LLaMA Faoliyati', icon: Bot },
@@ -472,7 +472,7 @@ export default function SuperAdminAiHubPage() {
                 >
                   {DISTRICT_OPTIONS.map((d) => (
                     <option key={d} value={d}>
-                      {d === 'all' ? 'Barcha tumanlar' : d}
+                      {d === 'all' ? 'Barça tumanlar' : d}
                     </option>
                   ))}
                 </select>
@@ -589,7 +589,7 @@ export default function SuperAdminAiHubPage() {
                 {/* Service & District Breakdowns */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
-                    <h3 className="text-sm font-black text-foreground">Xizmatlar bo‘yicha prognoz</h3>
+                    <h3 className="text-sm font-black text-foreground">Xizmatlar böyiça prognoz</h3>
                     <div className="h-[240px]">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={forecastData.by_service}>
@@ -603,7 +603,7 @@ export default function SuperAdminAiHubPage() {
                     </div>
                   </div>
                   <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
-                    <h3 className="text-sm font-black text-foreground">Tumanlar bo‘yicha prognoz</h3>
+                    <h3 className="text-sm font-black text-foreground">Tumanlar böyiça prognoz</h3>
                     <div className="h-[240px]">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={forecastData.by_district}>
@@ -648,7 +648,7 @@ export default function SuperAdminAiHubPage() {
                     onChange={(e) => setXgbMode(e.target.value as 'single' | 'brigade')}
                     className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-bold"
                   >
-                    <option value="single">Yakka ishchi</option>
+                    <option value="single">Yakka işçi</option>
                     <option value="brigade">Brigada (guruh)</option>
                   </select>
                 </div>
@@ -688,7 +688,7 @@ export default function SuperAdminAiHubPage() {
                   <p className="mt-1 text-xl font-black font-mono text-emerald-700">{xgbTrainResult.validation_r2}</p>
                 </div>
                 <div className="rounded-2xl border border-border bg-card p-4">
-                  <p className="text-xs text-muted-foreground font-bold">O‘qitish namunalari</p>
+                  <p className="text-xs text-muted-foreground font-bold">Öqitiş namunalari</p>
                   <p className="mt-1 text-xl font-black tabular-nums">{xgbTrainResult.samples.total_samples}</p>
                 </div>
               </div>
@@ -710,7 +710,7 @@ export default function SuperAdminAiHubPage() {
                     </ResponsiveContainer>
                   </div>
                 ) : (
-                  <p className="text-xs text-muted-foreground">Modelni o‘qiting yoki bashorat qiling.</p>
+                  <p className="text-xs text-muted-foreground">Modelni öqiting yoki başorat qiling.</p>
                 )}
               </div>
 
@@ -722,7 +722,7 @@ export default function SuperAdminAiHubPage() {
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-border text-left text-muted-foreground">
-                        <th className="py-2 pr-3">Ishchi</th>
+                        <th className="py-2 pr-3">Işçi</th>
                         <th className="py-2 pr-3">Hudud</th>
                         <th className="py-2 pr-3">Masofa</th>
                         <th className="py-2 pr-3">Reyting</th>
@@ -900,7 +900,7 @@ export default function SuperAdminAiHubPage() {
                 type="text"
                 value={safetyCustomText}
                 onChange={(e) => setSafetyCustomText(e.target.value)}
-                placeholder="Ixtiyoriy xabar / izoh matnini tekshirish (masalan: 'SOS yordam bering xavfli holat')"
+                placeholder="Ixtiyoriy xabar / izoh matnini tekşiriş (masalan: 'SOS yordam bering xavfli holat')"
                 className="flex-1 rounded-xl border border-border bg-background px-3.5 py-2 text-xs outline-none"
               />
               <button
@@ -1003,7 +1003,7 @@ export default function SuperAdminAiHubPage() {
                   onChange={(e) => setLlamaLang(e.target.value as 'uz' | 'ru' | 'en')}
                   className="rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-bold"
                 >
-                  <option value="uz">O‘zbekcha</option>
+                  <option value="uz">Özbekça</option>
                   <option value="ru">Русский</option>
                   <option value="en">English</option>
                 </select>
@@ -1013,7 +1013,7 @@ export default function SuperAdminAiHubPage() {
                   type="text"
                   value={llamaPrompt}
                   onChange={(e) => setLlamaPrompt(e.target.value)}
-                  placeholder="Local LLaMA ga savol bering (masalan: Samarqandda nechta ishchi va brigada bor?)"
+                  placeholder="Local LLaMA ga savol bering (masalan: Samarqandda neçta işçi va brigada bor?)"
                   className="flex-1 rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none"
                 />
                 <button
@@ -1044,7 +1044,7 @@ export default function SuperAdminAiHubPage() {
                     <p className="mt-1 text-2xl font-black tabular-nums">{llamaLogs.summary.totalConversations}</p>
                   </div>
                   <div className="rounded-2xl border border-border bg-card p-4">
-                    <p className="text-xs font-bold text-muted-foreground">O‘rtacha javob vaqti</p>
+                    <p className="text-xs font-bold text-muted-foreground">Örtaça javob vaqti</p>
                     <p className="mt-1 text-2xl font-black tabular-nums">{llamaLogs.summary.avgLatencyMs} ms</p>
                   </div>
                   <div className="rounded-2xl border border-border bg-card p-4">
@@ -1067,7 +1067,7 @@ export default function SuperAdminAiHubPage() {
                     </button>
                   </div>
                   {llamaLogs.items.length === 0 ? (
-                    <p className="text-xs text-muted-foreground py-6 text-center">Hali muloqotlar yo‘q.</p>
+                    <p className="text-xs text-muted-foreground py-6 text-center">Hali muloqotlar yöq.</p>
                   ) : (
                     <div className="space-y-2.5 max-h-[380px] overflow-y-auto">
                       {llamaLogs.items.map((row) => (

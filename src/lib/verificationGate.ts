@@ -9,7 +9,7 @@ export function isIdentityVerified(
 }
 
 export const VERIFICATION_REQUIRED_MESSAGE =
-  'Iltimos, ishga ariza yuborishdan oldin shaxsingizni tasdiqlang va pasport ma\'lumotlaringizni to\'ldiring.';
+  'Iltimos, işga ariza yuborişdan oldin şaxsingizni tasdiqlang va pasport ma\'lumotlaringizni to\'ldiring.';
 
 export const PASSPORT_FILL_PROMPT = 'Pasport ma\'lumotlaringizni to\'ldiring';
 

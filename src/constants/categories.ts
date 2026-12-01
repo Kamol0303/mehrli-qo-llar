@@ -30,10 +30,10 @@ export const SERVICE_DIRECTIONS = [
   },
   {
     id: 'postpartum_care',
-    name: "Tug'ruqdan keyingi parvarish",
+    name: "Tuğruqdan keyingi parvariş",
     icon: '🤱',
     aliases: ['midwifery'],
-    keywords: ['tugʻruq', 'tugruq', "tug'ruq", 'keyingi parvarish', 'postpartum', 'послеродов'],
+    keywords: ['tuğruq', 'tugruq', "tuğruq", 'keyingi parvarish', 'postpartum', 'послеродов'],
   },
 ] as const;
 
@@ -89,10 +89,10 @@ export function workerMatchesDirection(
 export const CATEGORIES = SERVICE_DIRECTIONS.map(({ id, name, icon }) => ({ id, name, icon }));
 
 export const EDUCATION_LEVELS = [
-  { id: 'none', name: "Ma'lumoti yo'q" },
-  { id: 'secondary', name: "O'rta ta'lim" },
-  { id: 'vocational', name: "O'rta maxsus (kollej/litsey)" },
-  { id: 'other', name: 'Boshqa' },
+  { id: 'none', name: "Ma'lumoti yöq" },
+  { id: 'secondary', name: "Örta ta'lim" },
+  { id: 'vocational', name: "Örta maxsus (kollej/litsey)" },
+  { id: 'other', name: 'Boşqa' },
 ];
 
 export const SKILLS = SERVICE_DIRECTIONS.map(({ id, name }) => ({ id, name }));

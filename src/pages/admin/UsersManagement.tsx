@@ -96,7 +96,7 @@ function UserModal({ user, onClose, onVerify, onBlock, onUnblock, onDelete, onEd
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className={`bg-white rounded-3xl shadow-2xl w-full overflow-hidden ${showPersonal ? 'max-w-3xl max-h-[90vh] overflow-y-auto' : 'max-w-md'}`}
+        className={`bg-white rounded-3xl şadow-2xl w-full overflow-hidden ${showPersonal ? 'max-w-3xl max-h-[90vh] overflow-y-auto' : 'max-w-md'}`}
       >
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <h3 className="text-lg font-black text-gray-900">{t('admin.users.view_details')}</h3>

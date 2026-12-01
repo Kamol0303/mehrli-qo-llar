@@ -135,7 +135,7 @@ export default function NearbyWorkers() {
     }));
 
   return (
-    <DashboardLayout title={t('nearby_workers.title', { defaultValue: 'Yaqin atrofdagi ishchilar xaritasi' })}>
+    <DashboardLayout title={t('nearby_workers.title', { defaultValue: 'Yaqin atrofdagi işçilar xaritasi' })}>
       <div className="flex flex-col gap-4">
         {/* Top Filter Bar */}
         <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-sm">

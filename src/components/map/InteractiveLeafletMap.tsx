@@ -36,17 +36,17 @@ interface InteractiveLeafletMapProps {
 }
 
 const DISTRICT_CENTERS: Record<string, [number, number]> = {
-  'Samarqand shahar': [39.6542, 66.9597],
+  'Samarqand şahar': [39.6542, 66.9597],
   Urgut: [39.4022, 67.2431],
   Jomboy: [39.7003, 67.0933],
-  'Kattaqo‘rg‘on': [39.8989, 66.2561],
-  'Pastdarg‘om': [39.7133, 66.7439],
-  'Bulung‘ur': [39.7647, 67.2714],
+  'Kattaqörğon': [39.8989, 66.2561],
+  'Pastdarğom': [39.7133, 66.7439],
+  'Bulunğur': [39.7647, 67.2714],
   Payariq: [39.9881, 66.8489],
   Ishtixon: [39.9658, 66.4883],
   Narpay: [39.8972, 65.9875],
   Toyloq: [39.5878, 67.0856],
-  'Qo‘shrabot': [40.3547, 66.6433],
+  'Qöşrabot': [40.3547, 66.6433],
 };
 
 function createCustomIcon(m: MapMarkerItem, isSelected: boolean, t: TFunction): L.DivIcon {

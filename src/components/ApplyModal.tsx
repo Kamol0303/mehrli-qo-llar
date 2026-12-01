@@ -42,7 +42,7 @@ export default function ApplyModal({ isOpen, onClose, job, profile }: ApplyModal
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!coverLetter.trim()) {
-      setError(t('jobs.cover_letter_placeholder', { defaultValue: 'Nega bu buyurtmaga mos ekansiz, o‘zingiz haqingizda qisqacha yozing' }));
+      setError(t('jobs.cover_letter_placeholder', { defaultValue: 'Nega bu buyurtmaga mos ekansiz, özingiz haqingizda qisqaça yozing' }));
       return;
     }
     setLoading(true);
@@ -62,7 +62,7 @@ export default function ApplyModal({ isOpen, onClose, job, profile }: ApplyModal
       if (profile.availability === 'busy') {
         setError(
           t('jobs.busy_cannot_apply', {
-            defaultValue: 'Siz hozir boshqa ish bilan bandsiz. Avval joriy ishni yakunlang.',
+            defaultValue: 'Siz hozir boşqa iş bilan bandsiz. Avval joriy işni yakunlang.',
           }),
         );
         setLoading(false);
@@ -139,11 +139,11 @@ export default function ApplyModal({ isOpen, onClose, job, profile }: ApplyModal
         <form onSubmit={handleApply} className="space-y-6" noValidate>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="bg-slate-50 p-4 rounded-3xl border border-slate-200 space-y-3">
-              <div className="text-xs font-bold uppercase tracking-[0.28em] text-slate-500">{t('jobs.applicant_info', { defaultValue: 'Ariza beruvchi ma’lumotlari' })}</div>
+              <div className="text-xs font-bold uppercase tracking-[0.28em] text-slate-500">{t('jobs.applicant_info', { defaultValue: 'Ariza beruvçi ma’lumotlari' })}</div>
               <div className="text-sm text-slate-700">
                 <div className="font-semibold">{profile?.fullName}</div>
                 <div className="text-sm text-slate-500">{profile?.email}</div>
-                <div className="text-sm text-slate-500">{profile?.phoneNumber || t('jobs.no_phone', { defaultValue: 'Telefon yo‘q' })}</div>
+                <div className="text-sm text-slate-500">{profile?.phoneNumber || t('jobs.no_phone', { defaultValue: 'Telefon yöq' })}</div>
               </div>
             </div>
             <div className="bg-slate-50 p-4 rounded-3xl border border-slate-200 space-y-3">
@@ -163,7 +163,7 @@ export default function ApplyModal({ isOpen, onClose, job, profile }: ApplyModal
               value={coverLetter}
               onChange={(e) => setCoverLetter(e.target.value)}
               className="w-full px-5 py-4 rounded-2xl border border-gray-200 focus:ring-2 focus:ring-blue-500 outline-none transition-all resize-none text-sm"
-              placeholder={t('jobs.cover_letter_placeholder', { defaultValue: 'Nega bu buyurtmaga mos ekansiz, o‘zingiz haqingizda qisqacha yozing' })}
+              placeholder={t('jobs.cover_letter_placeholder', { defaultValue: 'Nega bu buyurtmaga mos ekansiz, özingiz haqingizda qisqaça yozing' })}
             />
           </div>
 
@@ -174,7 +174,7 @@ export default function ApplyModal({ isOpen, onClose, job, profile }: ApplyModal
               value={expectedSalary}
               onChange={(e) => setExpectedSalary(e.target.value)}
               className="w-full px-5 py-4 rounded-2xl border border-gray-200 focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm"
-              placeholder={t('jobs.expected_salary_placeholder', { defaultValue: 'Misol: 1 500 000 so‘m' })}
+              placeholder={t('jobs.expected_salary_placeholder', { defaultValue: 'Misol: 1 500 000 söm' })}
             />
           </div>
 
@@ -185,7 +185,7 @@ export default function ApplyModal({ isOpen, onClose, job, profile }: ApplyModal
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               className="w-full px-5 py-4 rounded-2xl border border-gray-200 focus:ring-2 focus:ring-blue-500 outline-none transition-all resize-none text-sm"
-              placeholder={t('jobs.short_message_placeholder', { defaultValue: 'Qo‘shimcha izoh yoki aloqa ma’lumotlari' })}
+              placeholder={t('jobs.short_message_placeholder', { defaultValue: 'Qöşimça izoh yoki aloqa ma’lumotlari' })}
             />
           </div>
 

@@ -10,8 +10,8 @@ export interface ModerationResult {
 }
 
 class ModerationService {
-  private readonly adultKeywords = ['sex', 'porn', 'xxx', 'nude', 'naked', 'jinsiy', 'yalangʻoch'];
-  private readonly harassmentKeywords = ['stupid', 'idiot', 'hate', 'kill', 'ahmoq', 'jinni', 'oʻldiraman'];
+  private readonly adultKeywords = ['sex', 'porn', 'xxx', 'nude', 'naked', 'jinsiy', 'yalanğoç'];
+  private readonly harassmentKeywords = ['stupid', 'idiot', 'hate', 'kill', 'ahmoq', 'jinni', 'öldiraman'];
   private readonly contactPatterns = [/\b\d{9,}\b/, /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/, /telegram|whatsapp|viber|instagram|facebook/i, /t\.me|wa\.me/i];
   private readonly profanityWords = ['damn', 'hell', 'shit', 'fuck', 'bitch', 'jinni', 'harom'];
 
@@ -27,11 +27,11 @@ class ModerationService {
     }
     if (this.containsExternalContact(message)) {
       await this.recordViolation(userId, 'external_contact', message);
-      return { isAllowed: false, violationType: 'external_contact', severity: 'medium', reason: "Platformadan tashqari aloqa ma'lumotlari taqiqlangan", suggestedAction: 'warn' };
+      return { isAllowed: false, violationType: 'external_contact', severity: 'medium', reason: "Platformadan taşqari aloqa ma'lumotlari taqiqlangan", suggestedAction: 'warn' };
     }
     if (this.containsProfanity(lowerMessage)) {
       await this.recordViolation(userId, 'profanity', message);
-      return { isAllowed: false, violationType: 'profanity', severity: 'medium', reason: 'Xabaringizda nomaqbul soʻzlar aniqlandi', suggestedAction: 'warn' };
+      return { isAllowed: false, violationType: 'profanity', severity: 'medium', reason: 'Xabaringizda nomaqbul sözlar aniqlandi', suggestedAction: 'warn' };
     }
     return { isAllowed: true, severity: 'low', suggestedAction: 'allow' };
   }

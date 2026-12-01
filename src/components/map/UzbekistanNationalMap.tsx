@@ -183,7 +183,7 @@ export default function UzbekistanNationalMap({
               ? 'Республика Узбекистан'
               : lang === 'en'
               ? 'Republic of Uzbekistan'
-              : 'O‘zbekiston Respublikasi'}
+              : 'Özbekiston Respublikasi'}
           </span>
           <span className="text-[10px] font-medium text-[#64748b] leading-tight mt-0.5">
             {lang === 'ru'
@@ -236,14 +236,14 @@ export default function UzbekistanNationalMap({
                 ? 'Вернуться к границам Узбекистана'
                 : lang === 'en'
                 ? 'Reset map view'
-                : 'O‘zbekiston xaritasiga qaytish'
+                : 'Özbekiston xaritasiga qaytiş'
             }
             title={
               lang === 'ru'
                 ? 'Вернуться к границам Узбекистана'
                 : lang === 'en'
                 ? 'Reset map view'
-                : 'O‘zbekiston xaritasiga qaytish'
+                : 'Özbekiston xaritasiga qaytiş'
             }
             className="flex h-8 w-8 items-center justify-center text-[#146373] hover:bg-[#f1f5f9] transition-colors cursor-pointer"
           >

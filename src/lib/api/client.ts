@@ -245,7 +245,7 @@ export async function apiRequest<T>(
     const detail = lastNetworkError instanceof Error ? lastNetworkError.message : String(lastNetworkError);
     const hint =
       detail.toLowerCase().includes('failed to fetch') || detail.toLowerCase().includes('network')
-        ? 'Serverga ulanib bo‘lmadi. Internetni tekshiring yoki birozdan keyin qayta urinib ko‘ring.'
+        ? 'Serverga ulanib bölmadi. Internetni tekşiring yoki birozdan keyin qayta urinib köring.'
         : detail;
     throw new ApiError(hint, 0, { url, cause: detail });
   }
@@ -267,14 +267,14 @@ export async function apiRequest<T>(
       (typeof body === 'string' && body && !isHtmlPayload(body)
         ? body
         : res.status === 404
-          ? 'So‘ralgan API manzili topilmadi (404).'
+          ? 'Söralgan API manzili topilmadi (404).'
           : `API xatosi (${res.status})`);
     throw new ApiError(message, res.status, body);
   }
 
   if (res.status === 204 || raw === '') return undefined as T;
   if (typeof body === 'string' && isHtmlPayload(body)) {
-    throw new ApiError('Server noto‘g‘ri javob qaytardi. Sahifani yangilab qayta urinib ko‘ring.', 502, body);
+    throw new ApiError('Server notöğri javob qaytardi. Sahifani yangilab qayta urinib köring.', 502, body);
   }
   return body as T;
 }

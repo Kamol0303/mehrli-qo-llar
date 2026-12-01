@@ -31,7 +31,7 @@ export const savedJobsService = {
       return { success: true };
     } catch (error) {
       debugLogger.error('Error unsaving job:', error);
-      return { success: false, error: "Ish o'chirishda xatolik" };
+      return { success: false, error: "Iş öçirişda xatolik" };
     }
   },
 

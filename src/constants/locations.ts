@@ -4,16 +4,16 @@ export const REGIONS = [
 
 export const DISTRICTS: Record<string, string[]> = {
   "Samarqand viloyati": [
-    "Samarqand shahar", 
+    "Samarqand şahar", 
     "Urgut", 
-    "Kattaqoʻrgʻon", 
-    "Pastdargʻom", 
+    "Kattaqörğon", 
+    "Pastdarğom", 
     "Payariq", 
-    "Ishtixon", 
+    "Iştixon", 
     "Narpay", 
     "Toyloq", 
-    "Qoʻshrabot", 
-    "Bulungʻur", 
+    "Qöşrabot", 
+    "Bulunğur", 
     "Jomboy"
   ],
 };

@@ -78,7 +78,7 @@ function SplashScreen() {
       <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-white p-2 shadow-2xl ring-4 ring-[#c6a15b]/60">
         <img
           src="/assets/brand/logo.png"
-          alt="Mehrli qo'llar"
+          alt="Mehrli qöllar"
           className="h-full w-full object-contain"
         />
       </div>

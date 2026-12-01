@@ -25,22 +25,22 @@ function mapApiError(error: unknown): string {
       return error.message || 'Bu email yoki telefon raqami bilan hisob allaqachon mavjud.';
     }
     if (error.status === 401) {
-      return error.message || 'Kirish ma’lumotlari noto‘g‘ri.';
+      return error.message || 'Kiriş ma’lumotlari notöğri.';
     }
     if (error.status === 429) {
-      return error.message || 'Juda ko‘p urinish. Birozdan keyin qayta urinib ko‘ring.';
+      return error.message || 'Juda köp uriniş. Birozdan keyin qayta urinib köring.';
     }
     if (error.status === 503) {
       return error.message || 'Xizmat hali sozlanmagan.';
     }
     if (!error.status || error.message.toLowerCase().includes('failed to fetch')) {
-      return 'Serverga ulanib bo‘lmadi. Internetni tekshiring.';
+      return 'Serverga ulanib bölmadi. Internetni tekşiring.';
     }
     return error.message;
   }
   if (error instanceof Error) {
     if (error.message.toLowerCase().includes('failed to fetch')) {
-      return 'Serverga ulanib bo‘lmadi. Internetni tekshiring.';
+      return 'Serverga ulanib bölmadi. Internetni tekşiring.';
     }
     return error.message;
   }
@@ -106,7 +106,7 @@ export const authService = {
     if (!popup) {
       return {
         success: false,
-        error: 'Brauzer pop-up oynani blokladi. Iltimos, pop-up oynalarga ruxsat berib qayta urinib ko‘ring.',
+        error: 'Brauzer pop-up oynani blokladi. Iltimos, pop-up oynalarga ruxsat berib qayta urinib köring.',
       };
     }
 
@@ -155,7 +155,7 @@ export const authService = {
         } else if (data.type === 'TELEGRAM_AUTH_ERROR') {
           finish({
             success: false,
-            error: data.error || 'Telegram orqali kirishda xatolik yuz berdi.',
+            error: data.error || 'Telegram orqali kirişda xatolik yuz berdi.',
           });
         }
       };
@@ -166,7 +166,7 @@ export const authService = {
         if (popup.closed && !settled) {
           finish({
             success: false,
-            error: 'Telegram oynasi yopildi. Kirish yakunlanmadi.',
+            error: 'Telegram oynasi yopildi. Kiriş yakunlanmadi.',
           });
         }
       }, 600);
@@ -180,7 +180,7 @@ export const authService = {
           }
           finish({
             success: false,
-            error: 'Telegram orqali tasdiqlash vaqti tugadi. Qaytadan urinib ko‘ring.',
+            error: 'Telegram orqali tasdiqlaş vaqti tugadi. Qaytadan urinib köring.',
           });
         }
       }, 5 * 60_000);

@@ -102,7 +102,7 @@ const SALARY_MATRIX: Record<string, Record<string, { min: number; max: number }>
 
 // Location multipliers (based on regional cost of living)
 const LOCATION_MULTIPLIERS: Record<string, number> = {
-  'Toshkent shahar': 1.3,
+  'Toşkent şahar': 1.3,
   'Tashkent City': 1.3,
   'Tashkent': 1.3,
   'Andijon viloyati': 1.0,

@@ -75,7 +75,7 @@ export function useProfileEditor(profile: Profile | null, refreshProfile: () => 
       await refreshProfile();
       setSuccess('Profil saqlandi');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Saqlashda xatolik');
+      setError(err instanceof Error ? err.message : 'Saqlaşda xatolik');
     } finally {
       setSaving(false);
     }

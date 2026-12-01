@@ -46,7 +46,11 @@ export const getDistrictKey = (district?: string) => {
   const cleaned = district
     .trim()
     .toLowerCase()
-    .replace(/['‘’ʻʼ`]/g, '');
+    .replace(/['‘’ʻʼ`]/g, '')
+    .replace(/ö/g, 'o')
+    .replace(/ğ/g, 'g')
+    .replace(/ş/g, 'sh')
+    .replace(/ç/g, 'ch');
   const map: Record<string, string> = {
     'samarqand shahar': 'samarkand_city',
     'samarqand shahri': 'samarkand_city',

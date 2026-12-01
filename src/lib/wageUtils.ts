@@ -9,7 +9,7 @@ export const UZBEKISTAN_DAILY_WAGE_BENCHMARK = {
 
 /**
  * Calculates average daily wage under Uzbekistan Labor Code:
- * O'rtacha kunlik ish haqi = O'rtacha oylik ish haqi / 25.3
+ * O'rtaça kunlik iş haqi = O'rtacha oylik ish haqi / 25.3
  * Example: 5,000,000 / 25.3 ≈ 197,628 UZS
  */
 export function calculateAverageDailyWage(monthlySalarySom: number): number {

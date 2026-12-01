@@ -750,7 +750,7 @@ export default function VerificationManagement() {
                     </div>
                   )}
                   <details className="pt-1">
-                    <summary className="cursor-pointer font-bold text-slate-600">Tesseract xom matnini ko‘rish</summary>
+                    <summary className="cursor-pointer font-bold text-slate-600">Tesseract xom matnini köriş</summary>
                     <pre className="mt-1.5 max-h-32 overflow-auto rounded-lg bg-slate-900 p-2.5 font-mono text-[11px] text-slate-100 whitespace-pre-wrap">
                       {ocrResult.raw_text || '(matn topilmadi)'}
                     </pre>

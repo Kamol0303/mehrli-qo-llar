@@ -45,17 +45,17 @@ const ASSISTANT_COPY: Record<
   }
 > = {
   uz: {
-    name: 'Mehrli Yordamchi',
-    fabLabel: 'Yordamchi',
-    subtitle: '24/7 aqlli yordamchi',
+    name: 'Mehrli Yordamçi',
+    fabLabel: 'Yordamçi',
+    subtitle: '24/7 aqlli yordamçi',
     welcome: (name) =>
-      `Assalomu alaykum${name ? `, **${name}**` : ''}! Men **Mehrli Qo‘llar**ning 24/7 aqlli yordamchisiman. Buyurtmalar, 15–20 kishilik brigadalar, tariflar, KYC va xavfsizlik bo‘yicha savol bering.`,
-    busy: 'Yordamchi hozir band. Bir necha soniyadan so‘ng qayta urinib ko‘ring.',
+      `Assalomu alaykum${name ? `, **${name}**` : ''}! Men **Mehrli Qöllar**ning 24/7 aqlli yordamçisiman. Buyurtmalar, 15–20 kişilik brigadalar, tariflar, KYC va xavfsizlik böyiça savol bering.`,
+    busy: 'Yordamçi hozir band. Bir neça soniyadan söng qayta urinib köring.',
     thinking: 'Javob tayyorlanmoqda...',
     placeholder: 'Savolingizni yozing...',
-    ariaOpen: 'Mehrli Yordamchi chatini ochish',
+    ariaOpen: 'Mehrli Yordamçi çatini oçiş',
     ariaExpand: 'Oynani kattalashtirish',
-    ariaClose: 'Yopish',
+    ariaClose: 'Yopiş',
     ariaSend: 'Xabar yuborish',
   },
   ru: {
@@ -63,7 +63,7 @@ const ASSISTANT_COPY: Record<
     fabLabel: 'Помощник',
     subtitle: 'Умный помощник 24/7',
     welcome: (name) =>
-      `Здравствуйте${name ? `, **${name}**` : ''}! Я круглосуточный умный помощник **Mehrli Qo‘llar**. Задайте вопрос о заказах, бригадах, тарифах, KYC или безопасности.`,
+      `Здравствуйте${name ? `, **${name}**` : ''}! Я круглосуточный умный помощник **Mehrli Qöllar**. Задайте вопрос о заказах, бригадах, тарифах, KYC или безопасности.`,
     busy: 'Помощник временно занят. Попробуйте через пару секунд.',
     thinking: 'Готовим ответ...',
     placeholder: 'Напишите ваш вопрос...',
@@ -77,7 +77,7 @@ const ASSISTANT_COPY: Record<
     fabLabel: 'Assistant',
     subtitle: '24/7 smart assistant',
     welcome: (name) =>
-      `Hello${name ? `, **${name}**` : ''}! I am the 24/7 smart assistant for **Mehrli Qo‘llar**. Ask about orders, 15–20 worker brigades, tariffs, KYC verification, or safety.`,
+      `Hello${name ? `, **${name}**` : ''}! I am the 24/7 smart assistant for **Mehrli Qöllar**. Ask about orders, 15–20 worker brigades, tariffs, KYC verification, or safety.`,
     busy: 'Assistant is busy right now. Please retry in a few seconds.',
     thinking: 'Preparing your answer...',
     placeholder: 'Ask a question...',
@@ -93,10 +93,10 @@ const QUICK_PROMPTS: Record<
   Array<{ key: string; label: string; text: string; icon: 'order' | 'brigade' | 'kyc' | 'sos' }>
 > = {
   uz: [
-    { key: 'order', icon: 'order', label: 'Buyurtma berish', text: 'Uy tozalash uchun qanday buyurtma bersam bo‘ladi?' },
+    { key: 'order', icon: 'order', label: 'Buyurtma beriş', text: 'Uy tozalaş uçun qanday buyurtma bersam böladi?' },
     { key: 'brigade', icon: 'brigade', label: 'Brigada (15–20 kishi)', text: '15-20 kishilik brigadani qanday chaqirish mumkin?' },
-    { key: 'kyc', icon: 'kyc', label: 'KYC tasdiqlash', text: 'Ishchi sifatida KYC tekshiruvdan qanday o‘taman?' },
-    { key: 'sos', icon: 'sos', label: 'Xavfsizlik / SOS', text: 'Ish paytida xavfsizlik va SOS tugmasi qanday ishlaydi?' },
+    { key: 'kyc', icon: 'kyc', label: 'KYC tasdiqlaş', text: 'Işçi sifatida KYC tekşiruvdan qanday ötaman?' },
+    { key: 'sos', icon: 'sos', label: 'Xavfsizlik / SOS', text: 'Iş paytida xavfsizlik va SOS tugmasi qanday işlaydi?' },
   ],
   ru: [
     { key: 'order', icon: 'order', label: 'Создать заказ', text: 'Как оформить заказ на уборку дома?' },
@@ -245,7 +245,7 @@ export default function ChatAssistant() {
         ) : (
           <>
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-sm">
-              <BrandLogoAvatar alt="Mehrli Qo‘llar" sizeClass="h-full w-full" />
+              <BrandLogoAvatar alt="Mehrli Qöllar" sizeClass="h-full w-full" />
             </span>
             <span className="hidden sm:inline text-xs font-extrabold tracking-tight text-white whitespace-nowrap">
               {copy.name}
@@ -281,7 +281,7 @@ export default function ChatAssistant() {
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-black text-white truncate">
-                    {lang === 'ru' ? 'AI Помощник' : lang === 'en' ? 'AI Assistant' : 'AI Yordamchi'}
+                    {lang === 'ru' ? 'AI Помощник' : lang === 'en' ? 'AI Assistant' : 'AI Yordamçi'}
                   </h3>
                   <p className="text-[11px] text-[#c6a15b] font-semibold truncate">{copy.subtitle}</p>
                 </div>

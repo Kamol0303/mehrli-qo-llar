@@ -37,7 +37,7 @@ export async function getCurrentPosition(options?: { highAccuracy?: boolean }): 
 
   return new Promise<Coords>((resolve, reject) => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
-      reject(new Error('Brauzer lokatsiyani qoʻllab-quvvatlamaydi'));
+      reject(new Error('Brauzer lokatsiyani qöllab-quvvatlamaydi'));
       return;
     }
     navigator.geolocation.getCurrentPosition(

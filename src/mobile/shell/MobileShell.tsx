@@ -50,7 +50,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
             <Link to="/" className="inline-flex items-center gap-2 font-black tracking-tight text-primary text-lg">
               <img
                 src="/assets/brand/logo.png"
-                alt="Mehrli qo'llar"
+                alt="Mehrli qöllar"
                 className="w-8 h-8 rounded-lg object-contain bg-white p-0.5 border border-border/60"
               />
               <span>Mehrli qo&apos;llar</span>

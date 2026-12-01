@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'uz.mexrliqollar.app',
-  appName: "Mehrli qo'llar",
+  appName: "Mehrli qöllar",
   webDir: 'dist',
   server: {
     androidScheme: 'https',

@@ -217,7 +217,7 @@ export default function GovernmentPortalHomePage() {
             <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#dce4e8] bg-white p-1 shrink-0">
               <img
                 src="/assets/brand/logo.png"
-                alt="Mehrli Qo‘llar"
+                alt="Mehrli Qöllar"
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-contain"
               />
@@ -443,7 +443,7 @@ export default function GovernmentPortalHomePage() {
 
         {/* F. Institutional Trust & Real Live Statistics Strip */}
         <section
-          aria-label="Platforma ko‘rsatkichlari"
+          aria-label="Platforma körsatkiçlari"
           className="bg-[#0d2633] text-white border-b border-white/10"
         >
           <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 py-6">
@@ -722,7 +722,7 @@ export default function GovernmentPortalHomePage() {
                 <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white p-1 shrink-0">
                   <img
                     src="/assets/brand/logo.png"
-                    alt="Mehrli Qo‘llar"
+                    alt="Mehrli Qöllar"
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-contain"
                   />

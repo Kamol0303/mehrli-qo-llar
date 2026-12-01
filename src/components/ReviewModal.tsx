@@ -104,13 +104,13 @@ export default function ReviewModal({
               <div className="flex justify-between items-start mb-6">
                 <div>
                   <h2 className="text-2xl font-black text-foreground tracking-tight">
-                    {title || t('reviews.title', { defaultValue: 'Ishchini baholang' })}
+                    {title || t('reviews.title', { defaultValue: 'Işçini baholang' })}
                   </h2>
                   <p className="text-muted-foreground text-sm mt-1">
-                    {subtitle || jobTitle || workerName || t('common.unknown_worker', { defaultValue: 'Ishchi' })}
+                    {subtitle || jobTitle || workerName || t('common.unknown_worker', { defaultValue: 'Işçi' })}
                   </p>
                 </div>
-                <button type="button" onClick={onClose} aria-label={t('common.close', { defaultValue: 'Yopish' })} className="p-2 hover:bg-secondary rounded-full transition-colors">
+                <button type="button" onClick={onClose} aria-label={t('common.close', { defaultValue: 'Yopiş' })} className="p-2 hover:bg-secondary rounded-full transition-colors">
                   <X size={24} className="text-muted-foreground" />
                 </button>
               </div>

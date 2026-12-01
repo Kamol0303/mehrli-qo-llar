@@ -47,7 +47,7 @@ export default function AppDialogHost() {
               <iframe title="content" src={request.url} className="h-full w-full bg-white" />
             </div>
             <button type="button" onClick={close} className="mt-4 min-h-[44px] w-full rounded-2xl bg-blue-600 font-bold text-white">
-              {t('common.close', { defaultValue: 'Yopish' })}
+              {t('common.close', { defaultValue: 'Yopiş' })}
             </button>
           </>
         ) : (

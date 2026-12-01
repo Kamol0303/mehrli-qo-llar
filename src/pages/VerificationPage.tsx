@@ -251,8 +251,8 @@ export default function VerificationPage() {
               {(!formData.idPhotoUrl || !formData.selfieUrl) && (
                 <p className="text-xs text-muted-foreground">
                   {!formData.idPhotoUrl
-                    ? '1-bosqich: Shaxsni tasdiqlovchi hujjat rasmini yuklang'
-                    : '2-bosqich: Selfi rasmini yuklang'}
+                    ? '1-bosqiç: Şaxsni tasdiqlovçi hujjat rasmini yuklang'
+                    : '2-bosqiç: Selfi rasmini yuklang'}
                 </p>
               )}
               <button

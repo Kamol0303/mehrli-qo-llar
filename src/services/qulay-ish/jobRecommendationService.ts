@@ -39,7 +39,7 @@ class JobRecommendationServiceClass {
     // Skill matching (25%)
     const skillMatch = this._calculateSkillMatch(profile.skills || [], job.requirements || []);
     if (skillMatch > 0) {
-      matchReasons.push(`Ko'nikalarga mos: ${skillMatch}% mos`);
+      matchReasons.push(`Könikalarga mos: ${skillMatch}% mos`);
     }
     totalScore += skillMatch * 0.25;
     scoreCount++;

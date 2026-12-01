@@ -96,7 +96,7 @@ export default function YandexDrawer({
               )}
             </div>
             <div className="min-w-0">
-              <p className="font-extrabold text-sm truncate">{profile?.fullName || 'Mehrli Qo‘llar'}</p>
+              <p className="font-extrabold text-sm truncate">{profile?.fullName || 'Mehrli Qöllar'}</p>
               <p className="text-xs text-slate-300 truncate tabular-nums">
                 {profile?.phoneNumber || ''} · ★ {(profile?.rating ?? 5).toFixed(1)}
               </p>

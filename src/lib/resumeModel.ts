@@ -82,7 +82,7 @@ function parseLanguage(raw: string): ResumeLanguage {
   }
   const known: Record<string, number> = {
     uzbek: 100,
-    "o'zbek": 100,
+    "özbek": 100,
     ozbek: 100,
     russian: 70,
     rus: 70,

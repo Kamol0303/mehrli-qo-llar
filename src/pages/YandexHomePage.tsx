@@ -109,7 +109,7 @@ export default function YandexHomePage() {
     initialDistrictPreset ? [initialDistrictPreset.lat, initialDistrictPreset.lng] : SAMARKAND_DEFAULT_COORDS,
   );
   const [selectedDistrict, setSelectedDistrict] = useState(() =>
-    initialDistrictPreset ? initialDistrictPreset.name : 'Samarqand shahar',
+    initialDistrictPreset ? initialDistrictPreset.name : 'Samarqand şahar',
   );
   const [gpsError, setGpsError] = useState(false);
 

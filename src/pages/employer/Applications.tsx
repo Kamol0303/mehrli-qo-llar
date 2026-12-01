@@ -320,7 +320,7 @@ export default function EmployerApplications() {
                                 className="w-full min-h-[44px] bg-amber-500 text-white rounded-xl font-bold text-sm flex items-center justify-center gap-2 hover:bg-amber-600 transition-all shadow-lg shadow-amber-500/20"
                               >
                                 <Star size={16} />
-                                {t('reviews.rate_worker', { defaultValue: 'Ishchini baholash' })}
+                                {t('reviews.rate_worker', { defaultValue: 'Işçini baholaş' })}
                               </button>
                             ))}
 

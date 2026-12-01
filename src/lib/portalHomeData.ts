@@ -32,12 +32,12 @@ export const PORTAL_DISTRICT_PINS: PortalDistrictPin[] = [
   {
     id: 'samarkand_city',
     name: 'Samarqand',
-    regionLabel: 'Samarqand shahri · boshlang‘ich markaz',
+    regionLabel: 'Samarqand şahri · boşlanğiç markaz',
     lat: 39.6542,
     lng: 66.9597,
     xPercent: 48,
     yPercent: 44,
-    districtParam: 'Samarqand shahar',
+    districtParam: 'Samarqand şahar',
     tone: 'primary',
   },
   {
@@ -91,20 +91,20 @@ export interface UzbekistanMapNode {
 }
 
 export const UZBEKISTAN_MAP_NODES: UzbekistanMapNode[] = [
-  { id: 'toshkent_sh', nameUz: 'Toshkent shahri', nameRu: 'г. Ташкент', nameEn: 'Tashkent City', shortName: 'Toshkent (Poytaxt)', shortNameRu: 'Ташкент (Столица)', shortNameEn: 'Tashkent (Capital)', cx: 495, cy: 155, lat: 41.2995, lng: 69.2401, isCapital: true },
-  { id: 'toshkent_vil', nameUz: 'Toshkent viloyati', nameRu: 'Ташкентская область', nameEn: 'Tashkent Region', shortName: 'Toshkent vil.', shortNameRu: 'Ташкентская обл.', shortNameEn: 'Tashkent Reg.', cx: 480, cy: 125, lat: 41.1500, lng: 69.8500 },
+  { id: 'toshkent_sh', nameUz: 'Toşkent şahri', nameRu: 'г. Ташкент', nameEn: 'Tashkent City', shortName: 'Toshkent (Poytaxt)', shortNameRu: 'Ташкент (Столица)', shortNameEn: 'Tashkent (Capital)', cx: 495, cy: 155, lat: 41.2995, lng: 69.2401, isCapital: true },
+  { id: 'toshkent_vil', nameUz: 'Toşkent viloyati', nameRu: 'Ташкентская область', nameEn: 'Tashkent Region', shortName: 'Toshkent vil.', shortNameRu: 'Ташкентская обл.', shortNameEn: 'Tashkent Reg.', cx: 480, cy: 125, lat: 41.1500, lng: 69.8500 },
   { id: 'samarqand', nameUz: 'Samarqand viloyati', nameRu: 'Самаркандская область', nameEn: 'Samarkand Region', shortName: 'Samarqand', shortNameRu: 'Самарканд', shortNameEn: 'Samarkand', cx: 380, cy: 235, lat: 39.6542, lng: 66.9597 },
-  { id: 'fargona', nameUz: 'Farg‘ona viloyati', nameRu: 'Ферганская область', nameEn: 'Fergana Region', shortName: 'Farg‘ona', shortNameRu: 'Фергана', shortNameEn: 'Fergana', cx: 550, cy: 215, lat: 40.3842, lng: 71.7843 },
+  { id: 'fargona', nameUz: 'Farğona viloyati', nameRu: 'Ферганская область', nameEn: 'Fergana Region', shortName: 'Farğona', shortNameRu: 'Фергана', shortNameEn: 'Fergana', cx: 550, cy: 215, lat: 40.3842, lng: 71.7843 },
   { id: 'andijon', nameUz: 'Andijon viloyati', nameRu: 'Андижанская область', nameEn: 'Andijan Region', shortName: 'Andijon', shortNameRu: 'Андижан', shortNameEn: 'Andijan', cx: 585, cy: 185, lat: 40.7821, lng: 72.3442 },
   { id: 'namangan', nameUz: 'Namangan viloyati', nameRu: 'Наманганская область', nameEn: 'Namangan Region', shortName: 'Namangan', shortNameRu: 'Наманган', shortNameEn: 'Namangan', cx: 540, cy: 165, lat: 40.9983, lng: 71.6726 },
   { id: 'buxoro', nameUz: 'Buxoro viloyati', nameRu: 'Бухарская область', nameEn: 'Bukhara Region', shortName: 'Buxoro', shortNameRu: 'Бухара', shortNameEn: 'Bukhara', cx: 290, cy: 245, lat: 39.7681, lng: 64.4217 },
-  { id: 'qashqadaryo', nameUz: 'Qashqadaryo viloyati', nameRu: 'Кашкадарьинская область', nameEn: 'Kashkadarya Region', shortName: 'Qashqadaryo (Qarshi)', shortNameRu: 'Кашкадарья (Карши)', shortNameEn: 'Kashkadarya (Qarshi)', cx: 375, cy: 295, lat: 38.8606, lng: 65.7891 },
+  { id: 'qashqadaryo', nameUz: 'Qaşqadaryo viloyati', nameRu: 'Кашкадарьинская область', nameEn: 'Kashkadarya Region', shortName: 'Qashqadaryo (Qarshi)', shortNameRu: 'Кашкадарья (Карши)', shortNameEn: 'Kashkadarya (Qarshi)', cx: 375, cy: 295, lat: 38.8606, lng: 65.7891 },
   { id: 'surxondaryo', nameUz: 'Surxondaryo viloyati', nameRu: 'Сурхандарьинская область', nameEn: 'Surkhandarya Region', shortName: 'Surxondaryo (Termiz)', shortNameRu: 'Сурхандарья (Термез)', shortNameEn: 'Surkhandarya (Termez)', cx: 420, cy: 345, lat: 37.2242, lng: 67.2783 },
   { id: 'navoiy', nameUz: 'Navoiy viloyati', nameRu: 'Навоийская область', nameEn: 'Navoi Region', shortName: 'Navoiy', shortNameRu: 'Навои', shortNameEn: 'Navoi', cx: 330, cy: 185, lat: 40.0844, lng: 65.3792 },
   { id: 'jizzax', nameUz: 'Jizzax viloyati', nameRu: 'Джизакская область', nameEn: 'Jizzakh Region', shortName: 'Jizzax', shortNameRu: 'Джизак', shortNameEn: 'Jizzakh', cx: 435, cy: 215, lat: 40.1158, lng: 67.8422 },
   { id: 'sirdaryo', nameUz: 'Sirdaryo viloyati', nameRu: 'Сырдарьинская область', nameEn: 'Syrdarya Region', shortName: 'Sirdaryo (Guliston)', shortNameRu: 'Сырдарья (Гулистан)', shortNameEn: 'Syrdarya (Gulistan)', cx: 465, cy: 190, lat: 40.4897, lng: 68.7842 },
   { id: 'xorazm', nameUz: 'Xorazm viloyati', nameRu: 'Хорезмская область', nameEn: 'Khorezm Region', shortName: 'Xorazm (Urganch)', shortNameRu: 'Хорезм (Ургенч)', shortNameEn: 'Khorezm (Urgench)', cx: 185, cy: 195, lat: 41.5562, lng: 60.6317 },
-  { id: 'qoraqalpogiston', nameUz: 'Qoraqalpog‘iston Respublikasi', nameRu: 'Республика Каракалпакстан', nameEn: 'Republic of Karakalpakstan', shortName: 'Qoraqalpog‘iston (Nukus)', shortNameRu: 'Каракалпакстан (Нукус)', shortNameEn: 'Karakalpakstan (Nukus)', cx: 125, cy: 125, lat: 42.4603, lng: 59.6166 },
+  { id: 'qoraqalpogiston', nameUz: 'Qoraqalpoğiston Respublikasi', nameRu: 'Республика Каракалпакстан', nameEn: 'Republic of Karakalpakstan', shortName: 'Qoraqalpoğiston (Nukus)', shortNameRu: 'Каракалпакстан (Нукус)', shortNameEn: 'Karakalpakstan (Nukus)', cx: 125, cy: 125, lat: 42.4603, lng: 59.6166 },
 ];
 
 export const VALID_SERVICE_TYPES: readonly YandexServiceType[] = [
@@ -263,9 +263,9 @@ export interface PortalCopy {
 export const PORTAL_COPY: Record<PortalLang, PortalCopy> = {
   uz: {
     topBar: {
-      identity: 'O‘zbekiston bo‘ylab ayollar bandligi va xavfsiz mehnat platformasi',
+      identity: 'Özbekiston böylab ayollar bandligi va xavfsiz mehnat platformasi',
       aboutLink: 'Loyiha haqida',
-      fontScaleLabel: 'Matn o‘lchamini kattalashtirish',
+      fontScaleLabel: 'Matn ölçamini kattalaştiriş',
     },
     nav: {
       platform: 'Platforma',
@@ -273,61 +273,61 @@ export const PORTAL_COPY: Record<PortalLang, PortalCopy> = {
       process: 'Qanday ishlaydi',
       documents: 'Hujjatlar',
       safety: 'Xavfsizlik',
-      enterCta: 'Platformaga kirish',
+      enterCta: 'Platformaga kiriş',
       openMapCta: 'Xaritani ochish',
       menuLabel: 'Menyuni ochish',
     },
     hero: {
       eyebrow: 'Ayollar mehnati uchun ishonchli raqamli infratuzilma',
-      titleLead: 'Mehnatga yo‘l ochadigan ',
-      titleAccent: 'mehrli qo‘llar.',
+      titleLead: 'Mehnatga yöl oçadigan ',
+      titleAccent: 'mehrli qöllar.',
       subtitle:
-        'Ayollarni KYC tekshiruvidan o‘tgan mutaxassislar va brigadalar safida, oilalar hamda tashkilotlarni esa yaqin hududdagi ishonchli xizmatlar bilan bog‘laymiz.',
-      primaryCta: 'Xizmatlarni ko‘rish',
+        'Ayollarni KYC tekşiruvidan ötgan mutaxassislar va brigadalar safida, oilalar hamda taşkilotlarni esa yaqin hududdagi işonçli xizmatlar bilan boğlaymiz.',
+      primaryCta: 'Xizmatlarni köriş',
       secondaryCta: 'Ish izlayman',
-      trustLine: 'Shaxsiy ma’lumotlar himoyasi va SOS xavfsizlik vositalari bilan.',
-      mapCardTitle: 'O‘zbekiston Respublikasi',
+      trustLine: 'Şaxsiy ma’lumotlar himoyasi va SOS xavfsizlik vositalari bilan.',
+      mapCardTitle: 'Özbekiston Respublikasi',
       mapCardFooter: '14 ta ma’muriy hudud · Yagona qamrov',
-      mapConfigLabel: 'Qamrov hududi: Butun O‘zbekiston',
-      mapConfigValue: '12 viloyat, Qoraqalpog‘iston va Toshkent shahri',
+      mapConfigLabel: 'Qamrov hududi: Butun Özbekiston',
+      mapConfigValue: '12 viloyat, Qoraqalpoğiston va Toşkent şahri',
       mapAllActiveLabel: 'Barcha 14 ta hududda faol',
       coverageStripRegions: [
         'Toshkent',
         'Samarqand',
-        'Farg‘ona',
+        'Farğona',
         'Andijon',
         'Namangan',
         'Buxoro',
-        'Qashqadaryo',
-        'Qoraqalpog‘iston',
+        'Qaşqadaryo',
+        'Qoraqalpoğiston',
       ],
       coverageStripMore: '+6 hudud',
       mapZoomIn: 'Kattalashtirish',
       mapZoomOut: 'Kichiklashtirish',
-      mapResetBounds: 'O‘zbekiston xaritasiga qaytish',
+      mapResetBounds: 'Özbekiston xaritasiga qaytiş',
       mapNationalSubtitle: 'Ayollar bandligi yagona milliy raqamli infratuzilmasi',
       mapTooltipActive: 'Yagona qamrovda faol',
     },
     trustStrip: {
-      col1Label: 'Ro‘yxatdan o‘tgan mutaxassis va buyurtmalar',
-      col1Sub: 'Jonli ma’lumotlar bazasi ko‘rsatkichlari',
+      col1Label: 'Röyxatdan ötgan mutaxassis va buyurtmalar',
+      col1Sub: 'Jonli ma’lumotlar bazasi körsatkiçlari',
       col2Title: 'Hamkorlik: Toyloq tumani hokimligi',
-      col2Sub: 'Tasdiqlangan mahalliy hamkorlik va Ayollar daftari ko‘magi',
+      col2Sub: 'Tasdiqlangan mahalliy hamkorlik va Ayollar daftari kömagi',
       col3Title: 'Xodimlar uchun bepul',
-      col3Sub: 'Ro‘yxatdan o‘tish va takliflarni qabul qilish to‘lovsiz',
-      col4Title: 'O‘zbekiston bo‘ylab arxitektura',
-      col4Sub: '12 viloyat, Qoraqalpog‘iston va Toshkent shahri uchun tayyor',
+      col3Sub: 'Röyxatdan ötiş va takliflarni qabul qiliş tölovsiz',
+      col4Title: 'Özbekiston böylab arxitektura',
+      col4Sub: '12 viloyat, Qoraqalpoğiston va Toşkent şahri uçun tayyor',
     },
     servicesSection: {
       kicker: 'Platforma imkoniyatlari',
       title: 'Ishonchli xizmat. Yaqin hududda.',
       aside:
-        'Oilalar va tashkilotlar tekshirilgan mutaxassis yoki 15–20 kishilik brigadani tanlaydi. Ish izlovchilar o‘z ko‘nikmalariga mos xavfsiz buyurtma oladi.',
+        'Oilalar va taşkilotlar tekşirilgan mutaxassis yoki 15–20 kişilik brigadani tanlaydi. Iş izlovçilar öz könikmalariga mos xavfsiz buyurtma oladi.',
       ratePrefix: 'Bozor stavkasi:',
       items: {
         childcare: {
           title: 'Bola parvarishi',
-          desc: 'Tajribali enagalar, bog‘cha va maktabdan keyingi parvarish hamda nazorat.',
+          desc: 'Tajribali enagalar, boğça va maktabdan keyingi parvariş hamda nazorat.',
         },
         house_cleaning: {
           title: 'Uy tozalash',
@@ -339,14 +339,14 @@ export const PORTAL_COPY: Record<PortalLang, PortalCopy> = {
         },
         postpartum_care: {
           title: 'Chilla parvarishi',
-          desc: 'Tug‘ruqdan keyingi davrda ona va chaqaloqqa uy sharoitida ko‘mak.',
+          desc: 'Tuğruqdan keyingi davrda ona va çaqaloqqa uy şaroitida kömak.',
         },
         elder_care: {
           title: 'Keksalar parvarishi',
-          desc: 'Kundalik hamrohlik, uy yumushlari va tibbiy bo‘lmagan ehtiyotkor g‘amxo‘rlik.',
+          desc: 'Kundalik hamrohlik, uy yumuşlari va tibbiy bölmagan ehtiyotkor ğamxörlik.',
         },
         other: {
-          title: 'Boshqa uy xizmatlari',
+          title: 'Boşqa uy xizmatlari',
           desc: 'Tikuvchilik, taom tayyorlash, mavsumiy brigada va kelishilgan maxsus ishlar.',
         },
       },
@@ -355,73 +355,73 @@ export const PORTAL_COPY: Record<PortalLang, PortalCopy> = {
       kicker: 'Oddiy va tushunarli jarayon',
       title: 'Mos ishni topish — bir necha qadam.',
       body:
-        'Xarita asosidagi qidiruv, Samarqand va O‘zbekiston mehnat bozori stavkalari hamda KYC tekshiruv mexanizmlari buyurtmachi va mutaxassis o‘rtasida shaffof kelishuvni ta’minlaydi.',
-      cta: 'Xaritada buyurtma berish',
-      civicCaption: 'O‘zbekiston bo‘ylab shahar, tuman va mahallalar kesimida ishlashga mo‘ljallangan raqamli infratuzilma.',
-      hubCaption: 'Mahallalar va Toyloq tumani hamkorligida ayollarni raqamli ko‘nikmalar va xavfsiz bandlikka yo‘naltirish.',
+        'Xarita asosidagi qidiruv, Samarqand va Özbekiston mehnat bozori stavkalari hamda KYC tekşiruv mexanizmlari buyurtmaçi va mutaxassis örtasida şaffof kelişuvni ta’minlaydi.',
+      cta: 'Xaritada buyurtma beriş',
+      civicCaption: 'Özbekiston böylab şahar, tuman va mahallalar kesimida işlaşga möljallangan raqamli infratuzilma.',
+      hubCaption: 'Mahallalar va Toyloq tumani hamkorligida ayollarni raqamli könikmalar va xavfsiz bandlikka yönaltiriş.',
       steps: [
         {
           num: '01',
           title: 'Hududni va xizmatni belgilang',
-          desc: 'Buyurtmachi xaritada nuqta qo‘yadi, yakka ishchi yoki brigada, davomiylik (soatlik, yarim kun, to‘liq kun) hamda stavkani tanlaydi.',
+          desc: 'Buyurtmaçi xaritada nuqta qöyadi, yakka işçi yoki brigada, davomiylik (soatlik, yarim kun, töliq kun) hamda stavkani tanlaydi.',
         },
         {
           num: '02',
           title: 'Tekshirilgan mutaxassis topiladi',
-          desc: 'Tizim 5–15 km radiusdagi KYC tasdiqlangan bo‘sh ishchilarga taklif yuboradi; qabul qilinguncha aniq manzil oshkor etilmaydi.',
+          desc: 'Tizim 5–15 km radiusdagi KYC tasdiqlangan böş işçilarga taklif yuboradi; qabul qilingunça aniq manzil oşkor etilmaydi.',
         },
         {
           num: '03',
-          title: 'Kelishuvni xavfsiz yakunlang',
-          desc: 'Jonli holat kuzatuvi, bir tegishda SOS xabarnomasi va ish yakunida o‘zaro baholash orqali shaffof natija olinadi.',
+          title: 'Kelişuvni xavfsiz yakunlang',
+          desc: 'Jonli holat kuzatuvi, bir tegişda SOS xabarnomasi va iş yakunida özaro baholaş orqali şaffof natija olinadi.',
         },
       ],
     },
     safetySection: {
       kicker: 'Ishonch — har bir bosqichda',
-      title: 'Xavfsizlik va shaxsiy hayot ustuvor.',
+      title: 'Xavfsizlik va şaxsiy hayot ustuvor.',
       body:
-        'Shaxsni tasdiqlash (KYC) va sertifikatlarni tekshirish jarayoni mutaxassis profillarini ishonchli qiladi. Ish boshlanishidan oldin aniq uy manzili maxfiy saqlanadi.',
+        'Şaxsni tasdiqlaş (KYC) va sertifikatlarni tekşiriş jarayoni mutaxassis profillarini işonçli qiladi. Iş boşlanişidan oldin aniq uy manzili maxfiy saqlanadi.',
       points: [
         'Shaxs va sertifikat tekshiruvi (ID + selfi + OCR)',
-        'Ish boshlanguncha ~250 m taxminiy joylashuv himoyasi',
+        'Iş boşlangunça ~250 m taxminiy joylaşuv himoyasi',
         'Bir tegishda SOS va ishonchli kontaktlarga xabar',
         'Bank darajasidagi 4 xonali PIN va himoyalangan takliflar',
       ],
     },
     documentsSection: {
       kicker: 'Me’yoriy asos va hujjatlar',
-      title: 'Shaffof qoidalar va ochiq yo‘riqnomalar.',
+      title: 'Şaffof qoidalar va oçiq yöriqnomalar.',
       aside:
-        'Platformaning barcha tariflari, shaxsiy ma’lumotlarni saqlash siyosati va xavfsizlik talablari foydalanuvchilar uchun ochiq taqdim etiladi.',
+        'Platformaning barça tariflari, şaxsiy ma’lumotlarni saqlaş siyosati va xavfsizlik talablari foydalanuvçilar uçun oçiq taqdim etiladi.',
       cards: [
         {
           title: 'Maxfiylik siyosati va ma’lumotlar himoyasi',
-          desc: 'Joylashuv koordinatalarini yashirish (~250 m), KYC hujjatlari xavfsizligi va shaxsiy ma’lumotlarni qayta ishlash tartibi.',
-          linkLabel: 'Hujjatni o‘qish',
+          desc: 'Joylaşuv koordinatalarini yaşiriş (~250 m), KYC hujjatlari xavfsizligi va şaxsiy ma’lumotlarni qayta işlaş tartibi.',
+          linkLabel: 'Hujjatni öqiş',
           to: '/privacy',
         },
         {
           title: 'Mehnat haqi me’yorlari va kundalik tariflar',
-          desc: 'O‘zbekiston Mehnat kodeksi (÷ 25,3) va bozor amaliyoti asosidagi soatlik (50–60 ming), yarim kunlik va to‘liq kunlik (150–200 ming so‘m) stavkalar.',
-          linkLabel: 'Tariflarni xaritada ko‘rish',
+          desc: 'Özbekiston Mehnat kodeksi (÷ 25,3) va bozor amaliyoti asosidagi soatlik (50–60 ming), yarim kunlik va töliq kunlik (150–200 ming söm) stavkalar.',
+          linkLabel: 'Tariflarni xaritada köriş',
           to: '/xarita',
         },
         {
-          title: 'KYC tekshiruvi va SOS xavfsizlik tartibi',
-          desc: 'Mutaxassislarni pasport va jonli selfi orqali tasdiqlash, ishonchli kontaktlar va tezkor SOS signal mexanizmi.',
-          linkLabel: 'Ro‘yxatdan o‘tish va tasdiqlash',
+          title: 'KYC tekşiruvi va SOS xavfsizlik tartibi',
+          desc: 'Mutaxassislarni pasport va jonli selfi orqali tasdiqlaş, işonçli kontaktlar va tezkor SOS signal mexanizmi.',
+          linkLabel: 'Röyxatdan ötiş va tasdiqlaş',
           to: '/auth',
         },
       ],
     },
     finalCta: {
       title: 'Sizga kerakli xizmat yaqinroq.',
-      subtitle: 'Platformada xizmat tanlang yoki tekshirilgan mutaxassis sifatida ro‘yxatdan o‘ting.',
+      subtitle: 'Platformada xizmat tanlang yoki tekşirilgan mutaxassis sifatida röyxatdan öting.',
       cta: 'Xizmat izlash',
     },
     footer: {
-      tagline: 'Ayollar uchun munosib bandlik va xavfsiz mehnat imkoniyatlarini bog‘lovchi raqamli platforma.',
+      tagline: 'Ayollar uçun munosib bandlik va xavfsiz mehnat imkoniyatlarini boğlovçi raqamli platforma.',
       colPlatform: 'Platforma',
       colUsers: 'Foydalanuvchilar uchun',
       linksPlatform: [
@@ -431,14 +431,14 @@ export const PORTAL_COPY: Record<PortalLang, PortalCopy> = {
         { label: 'Hujjatlar', href: '#hujjatlar' },
       ],
       linksUsers: [
-        { label: 'Buyurtma berish (Xarita)', to: '/xarita' },
-        { label: 'Mutaxassis bo‘lib kirish', to: '/auth?mode=register' },
-        { label: 'Platformaga kirish', to: '/auth' },
+        { label: 'Buyurtma beriş (Xarita)', to: '/xarita' },
+        { label: 'Mutaxassis bölib kiriş', to: '/auth?mode=register' },
+        { label: 'Platformaga kiriş', to: '/auth' },
         { label: 'Maxfiylik siyosati', to: '/privacy' },
       ],
-      copyright: '© 2026 Mehrli Qo‘llar. Barcha huquqlar himoyalangan.',
+      copyright: '© 2026 Mehrli Qöllar. Barça huquqlar himoyalangan.',
       scopeNote:
-        'Platforma O‘zbekiston bo‘ylab ishlash uchun mo‘ljallangan. Hozirgi hududiy boshlang‘ich hamkorlik Samarqand viloyati va Toyloq tumani hokimligi bilan yo‘lga qo‘yilgan.',
+        'Platforma Özbekiston böylab işlaş uçun möljallangan. Hozirgi hududiy boşlanğiç hamkorlik Samarqand viloyati va Toyloq tumani hokimligi bilan yölga qöyilgan.',
     },
   },
   ru: {
@@ -460,7 +460,7 @@ export const PORTAL_COPY: Record<PortalLang, PortalCopy> = {
     hero: {
       eyebrow: 'Надёжная цифровая инфраструктура для женской занятости',
       titleLead: 'Забота и труд на платформе ',
-      titleAccent: 'Mehrli Qo‘llar.',
+      titleAccent: 'Mehrli Qöllar.',
       subtitle:
         'Объединяем прошедших KYC-проверку специалисток и бригады с семьями и организациями через прозрачный подбор на карте.',
       primaryCta: 'Смотреть услуги',
@@ -616,7 +616,7 @@ export const PORTAL_COPY: Record<PortalLang, PortalCopy> = {
         { label: 'Войти в кабинет', to: '/auth' },
         { label: 'Политика конфиденциальности', to: '/privacy' },
       ],
-      copyright: '© 2026 Mehrli Qo‘llar. Все права защищены.',
+      copyright: '© 2026 Mehrli Qöllar. Все права защищены.',
       scopeNote:
         'Платформа спроектирована для работы по всему Узбекистану. Пилотное сотрудничество развёрнуто в Самаркандской области совместно с хокимиятом Тайлакского района.',
     },
@@ -640,7 +640,7 @@ export const PORTAL_COPY: Record<PortalLang, PortalCopy> = {
     hero: {
       eyebrow: 'Trusted digital infrastructure for women’s employment',
       titleLead: 'Dignified work enabled by ',
-      titleAccent: 'Mehrli Qo‘llar.',
+      titleAccent: 'Mehrli Qöllar.',
       subtitle:
         'Connecting KYC-verified women specialists and organized brigades with households and institutions through map-based local coordination.',
       primaryCta: 'Browse services',
@@ -796,7 +796,7 @@ export const PORTAL_COPY: Record<PortalLang, PortalCopy> = {
         { label: 'Sign in to portal', to: '/auth' },
         { label: 'Privacy policy', to: '/privacy' },
       ],
-      copyright: '© 2026 Mehrli Qo‘llar. All rights reserved.',
+      copyright: '© 2026 Mehrli Qöllar. All rights reserved.',
       scopeNote:
         'Architected for nationwide deployment across Uzbekistan. Initial municipal partnership operates with Toyloq District Hokimligi in Samarkand Region.',
     },

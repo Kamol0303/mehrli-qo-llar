@@ -58,7 +58,7 @@ export const contractService = {
     } catch (error) {
       debugLogger.error('Error creating contract:', error);
       if (error instanceof ApiError) throw error;
-      throw new Error('Shartnoma yaratib bo‘lmadi');
+      throw new Error('Şartnoma yaratib bölmadi');
     }
   },
 
