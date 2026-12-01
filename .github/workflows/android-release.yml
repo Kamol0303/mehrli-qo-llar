@@ -6,7 +6,7 @@ on:
       api_url:
         description: 'Backend API URL (must start with https://)'
         required: true
-        default: 'https://mexrliqollar.uz/api'
+        default: 'https://mehrli-qo-llar.ai.studio/api'
       version_code:
         description: 'Play Store versionCode (integer, increment per upload)'
         required: true
