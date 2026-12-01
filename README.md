@@ -670,13 +670,29 @@ The production server serves both the compiled Vite SPA (`dist/`) and Express AP
   <img src="play-store-assets/feature-graphic-1024x500.png" alt="Mehrli Qo‘llar Feature Graphic" width="760" />
 </p>
 
-| Map-First Home | Navigation & Services | Registration & Role Selection | Privacy & Safety Controls |
+### Public Web Portal & Mobile Responsive App
+
+| Map-First Home (14 Regions) | Navigation & Services Drawer | Registration & JSHSHIR Activation | Privacy & Safety Controls |
 | :---: | :---: | :---: | :---: |
 | <img src="play-store-assets/screenshot-1-home-1080x1920.png" alt="Home Screen" width="210" /> | <img src="play-store-assets/screenshot-2-menu-1080x1920.png" alt="Navigation Menu" width="210" /> | <img src="play-store-assets/screenshot-3-register-1080x1920.png" alt="Registration" width="210" /> | <img src="play-store-assets/screenshot-4-privacy-1080x1920.png" alt="Privacy Policy" width="210" /> |
 
-| Tablet / Desktop Home View | Tablet / Desktop Registration View |
+| Tablet / Desktop Home View (14-Region National Map) | Tablet / Desktop Super Admin Access View |
 | :---: | :---: |
 | <img src="play-store-assets/tablet-1-home-1920x1080.png" alt="Tablet Home View" width="420" /> | <img src="play-store-assets/tablet-2-register-1920x1080.png" alt="Tablet Registration View" width="420" /> |
+
+### Web-Only Super Admin Operations Portal
+
+| Live Operations & KPI Dashboard | 455+ Workers & Seeded Registry |
+| :---: | :---: |
+| <img src="play-store-assets/admin-1-dashboard.png" alt="Super Admin Dashboard" width="420" /> | <img src="play-store-assets/admin-2-workers.png" alt="Workers Directory & Toyloq Registry" width="420" /> |
+
+| Real-Time Orders & Manual Dispatch | 15–20+ Work Brigades Management |
+| :---: | :---: |
+| <img src="play-store-assets/admin-3-orders.png" alt="Orders & Dispatch" width="420" /> | <img src="play-store-assets/admin-4-brigades.png" alt="Brigades Management" width="420" /> |
+
+| AI/ML Control Hub (XGBoost / Prophet / OCR) | SOS Emergency Incident Monitor |
+| :---: | :---: |
+| <img src="play-store-assets/admin-5-ai-hub.png" alt="AI/ML Control Hub" width="420" /> | <img src="play-store-assets/admin-6-sos.png" alt="SOS Monitor" width="420" /> |
 
 ---
 
