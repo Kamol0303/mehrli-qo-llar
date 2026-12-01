@@ -13,9 +13,12 @@ import {
   GeminiConfigError,
   generateGeminiAssistantReply,
   getConfiguredGeminiApiKey,
+  getConfiguredGeminiApiKeys,
   hasGeminiApiKey,
   isGeminiAuthKeyError,
+  isGeminiQuotaError,
   isVertexExpressApiKey,
+  parseGeminiApiKeys,
   sanitizeGeminiApiKey,
 } from '../server/geminiAssistant';
 
@@ -169,5 +172,77 @@ test('POST /api/ai/assistant/chat returns fast 503 with clear Secrets guidance w
     rmSync(tempDir, { recursive: true, force: true });
     if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = prevKey;
+  }
+});
+
+test('generateGeminiAssistantReply automatically fails over to secondary GEMINI_API_KEY_2 on auth or quota failure', async () => {
+  const savedEnv = {
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+    GEMINI_API_KEY_2: process.env.GEMINI_API_KEY_2,
+    GEMINI_FALLBACK_API_KEY: process.env.GEMINI_FALLBACK_API_KEY,
+    GOOGLE_API_KEY: process.env.GOOGLE_API_KEY,
+  };
+  const tempDir = mkdtempSync(join(tmpdir(), 'mq-gemini-failover-'));
+  const db = new AppDatabase(join(tempDir, 'failover.db'));
+
+  try {
+    delete process.env.GEMINI_FALLBACK_API_KEY;
+    delete process.env.GOOGLE_API_KEY;
+
+    // 1. Primary key invalid (400) -> falls back to GEMINI_API_KEY_2
+    process.env.GEMINI_API_KEY = 'AIzaSyPrimaryBadKey';
+    process.env.GEMINI_API_KEY_2 = 'AIzaSyBackupGoodKey';
+
+    const triedKeysAuth: string[] = [];
+    const authRes = await generateGeminiAssistantReply(
+      { message: 'Salom', lang: 'uz', db },
+      async ({ apiKey }) => {
+        triedKeysAuth.push(apiKey);
+        if (apiKey === 'AIzaSyPrimaryBadKey') {
+          throw Object.assign(new Error('API key not valid'), { status: 400 });
+        }
+        return {
+          text: 'Assalomu alaykum! Zaxira kalit orqali javob berildi.',
+          usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 12, totalTokenCount: 22 },
+        };
+      },
+    );
+    assert.deepEqual(triedKeysAuth, ['AIzaSyPrimaryBadKey', 'AIzaSyBackupGoodKey']);
+    assert.ok(authRes.reply.includes('Zaxira kalit'));
+
+    // 2. Primary key hits 429 quota -> falls back immediately to GEMINI_API_KEY_2
+    const triedKeysQuota: string[] = [];
+    const quotaRes = await generateGeminiAssistantReply(
+      { message: 'Tarif qancha?', lang: 'uz', db },
+      async ({ apiKey }) => {
+        triedKeysQuota.push(apiKey);
+        if (apiKey === 'AIzaSyPrimaryBadKey') {
+          throw Object.assign(new Error('RESOURCE_EXHAUSTED quota exceeded'), { status: 429 });
+        }
+        return {
+          text: 'Soatlik tarif 50,000 so‘mdan boshlanadi.',
+          usageMetadata: { promptTokenCount: 8, candidatesTokenCount: 9, totalTokenCount: 17 },
+        };
+      },
+    );
+    assert.equal(isGeminiQuotaError(Object.assign(new Error('quota'), { status: 429 })), true);
+    assert.deepEqual(triedKeysQuota, ['AIzaSyPrimaryBadKey', 'AIzaSyBackupGoodKey']);
+    assert.ok(quotaRes.reply.includes('50,000'));
+
+    // 3. Placeholder in primary + comma-separated keys in backup
+    process.env.GEMINI_API_KEY = 'AI Studio Free Tier';
+    process.env.GEMINI_API_KEY_2 = 'AIzaSyFirstBackup, AIzaSySecondBackup';
+    assert.deepEqual(parseGeminiApiKeys(process.env.GEMINI_API_KEY_2), [
+      'AIzaSyFirstBackup',
+      'AIzaSySecondBackup',
+    ]);
+    assert.deepEqual(getConfiguredGeminiApiKeys(), ['AIzaSyFirstBackup', 'AIzaSySecondBackup']);
+  } finally {
+    db.close();
+    rmSync(tempDir, { recursive: true, force: true });
+    for (const [k, v] of Object.entries(savedEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
   }
 });

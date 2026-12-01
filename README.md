@@ -456,7 +456,8 @@ cp .env.example .env
 | `SUPER_ADMIN_EMAIL` | Yes | Web-only Super Admin login email (`/super-admin-login`) |
 | `SUPER_ADMIN_PASSWORD` | Yes | Web-only Super Admin password |
 | `SUPER_ADMIN_PHONE` | Optional | Super Admin contact phone (`+998...`) |
-| `GEMINI_API_KEY` | Optional | Server-side Google Gemini API key powering the `@google/genai` 24/7 AI Assistant (`server/geminiAssistant.ts`) |
+| `GEMINI_API_KEY` | Optional | Primary server-side Google Gemini API key powering the `@google/genai` 24/7 AI Assistant (`server/geminiAssistant.ts`) |
+| `GEMINI_API_KEY_2` | Optional | Secondary/backup Gemini API key used automatically if the primary key fails authorization, hits quota (`429`), or errors (also supports `GEMINI_FALLBACK_API_KEY`, `GOOGLE_API_KEY`, or comma-separated keys) |
 | `SQLITE_DB_PATH` | Optional | Custom SQLite database path (default: `data/mehrli_qollar.db`) |
 | `CORS_ORIGIN` | Optional | Allowed CORS origin(s) for browser/mobile clients |
 | `PUBLIC_API_URL` | Optional | Public API base URL (used for mobile/OAuth callbacks) |

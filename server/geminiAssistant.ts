@@ -17,6 +17,14 @@ export interface GroundedPlatformStats {
   totalOrders: number;
 }
 
+const PLACEHOLDER_KEY_EXACT = new Set([
+  'none',
+  'null',
+  'undefined',
+  'my_gemini_api_key',
+  'ai studio free tier',
+]);
+
 export function sanitizeGeminiApiKey(raw?: string | null): string | null {
   if (!raw) return null;
   let key = raw.trim().replace(/^['"`]+|['"`]+$/g, '').trim();
@@ -29,9 +37,7 @@ export function sanitizeGeminiApiKey(raw?: string | null): string | null {
   const lower = key.toLowerCase();
   if (
     !key ||
-    lower === 'none' ||
-    lower === 'null' ||
-    lower === 'undefined' ||
+    PLACEHOLDER_KEY_EXACT.has(lower) ||
     lower.startsWith('your_') ||
     lower.startsWith('replace_')
   ) {
@@ -40,15 +46,52 @@ export function sanitizeGeminiApiKey(raw?: string | null): string | null {
   return key;
 }
 
+export function parseGeminiApiKeys(raw?: string | null): string[] {
+  if (!raw) return [];
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  // Split comma/semicolon/newline-separated multi-key strings without splitting single valid keys
+  const parts = /[,;\n\r]/.test(trimmed) ? trimmed.split(/[,;\n\r]+/) : [trimmed];
+  const out: string[] = [];
+  for (const part of parts) {
+    const clean = sanitizeGeminiApiKey(part);
+    if (clean && !out.includes(clean)) {
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+const GEMINI_KEY_ENV_NAMES = [
+  'GEMINI_API_KEY',
+  'GEMINI_API_KEY_2',
+  'GEMINI_FALLBACK_API_KEY',
+  'GEMINI_API_KEY_FALLBACK',
+  'GEMINI_SECONDARY_API_KEY',
+  'GOOGLE_API_KEY',
+  'GOOGLE_API_KEY_2',
+  'GOOGLE_GENAI_API_KEY',
+  'API_KEY',
+] as const;
+
+export function getConfiguredGeminiApiKeys(): string[] {
+  const keys: string[] = [];
+  for (const envName of GEMINI_KEY_ENV_NAMES) {
+    for (const key of parseGeminiApiKeys(process.env[envName])) {
+      if (!keys.includes(key)) {
+        keys.push(key);
+      }
+    }
+  }
+  return keys;
+}
+
 export function getConfiguredGeminiApiKey(): string | null {
-  return (
-    sanitizeGeminiApiKey(process.env.GEMINI_API_KEY) ??
-    sanitizeGeminiApiKey(process.env.GOOGLE_API_KEY)
-  );
+  return getConfiguredGeminiApiKeys()[0] ?? null;
 }
 
 export function hasGeminiApiKey(): boolean {
-  return getConfiguredGeminiApiKey() !== null;
+  return getConfiguredGeminiApiKeys().length > 0;
 }
 
 export function isVertexExpressApiKey(apiKey: string): boolean {
@@ -235,6 +278,21 @@ async function callGeminiOnce(params: {
   });
 }
 
+export function isGeminiQuotaError(err: unknown): boolean {
+  const raw = err instanceof Error ? err.message : String(err ?? '');
+  const lower = raw.toLowerCase();
+  const status =
+    err && typeof err === 'object' && 'status' in err
+      ? String((err as { status: unknown }).status)
+      : '';
+  return (
+    status === '429' ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('"code":429') ||
+    lower.includes('quota')
+  );
+}
+
 export async function generateGeminiAssistantReply(
   params: {
     message: string;
@@ -253,14 +311,14 @@ export async function generateGeminiAssistantReply(
   grounded_stats: Record<string, unknown>;
   generated_at: string;
 }> {
-  const apiKey = getConfiguredGeminiApiKey();
-  if (!apiKey) {
+  const apiKeys = getConfiguredGeminiApiKeys();
+  if (apiKeys.length === 0) {
     throw new GeminiConfigError(
       params.lang === 'ru'
-        ? 'Ключ GEMINI_API_KEY не настроен на сервере. Укажите действительный ключ Gemini API (AIza...) в Settings > Secrets.'
+        ? 'Ключ GEMINI_API_KEY не настроен на сервере. Укажите действительный ключ Gemini API (или резервный GEMINI_API_KEY_2) в Settings > Secrets.'
         : params.lang === 'en'
-          ? 'GEMINI_API_KEY is not configured on the server. Please set a valid Gemini API key (AIza...) in Settings > Secrets.'
-          : 'AI Yordamchi uchun serverda GEMINI_API_KEY ulanmagan. Settings > Secrets bo‘limiga Google AI Studio API kalitini (AIza...) kiriting.',
+          ? 'GEMINI_API_KEY is not configured on the server. Please set a valid Gemini API key (and optional backup GEMINI_API_KEY_2) in Settings > Secrets.'
+          : 'AI Yordamchi uchun serverda GEMINI_API_KEY ulanmagan. Settings > Secrets bo‘limiga Google AI Studio API kalitini (hamda zaxira uchun GEMINI_API_KEY_2 ni) kiriting.',
       503,
     );
   }
@@ -269,66 +327,84 @@ export async function generateGeminiAssistantReply(
   const stats = collectGroundedStats(params.db);
   const systemInstruction = buildPlatformSystemInstruction(params.lang, stats);
   const contents = buildConversationContents(params.history, params.message);
-  const attempts = getAssistantAttempts(apiKey);
 
   let lastErr: unknown = null;
   let usedModel = GEMINI_ASSISTANT_MODEL;
   let response: Awaited<ReturnType<GeminiCallerFn>> | null = null;
-  const authRejectedModes = new Set<boolean>();
 
-  for (const attempt of attempts) {
-    // Never spam the API across multiple models in the same mode once the key itself was rejected.
-    if (authRejectedModes.has(attempt.vertexai)) {
-      continue;
-    }
-    try {
-      usedModel = attempt.model;
-      response = await caller({
-        apiKey,
-        vertexai: attempt.vertexai,
-        model: attempt.model,
-        contents,
-        systemInstruction,
-        useThinkingConfig: attempt.useThinkingConfig,
-      });
-      lastErr = null;
-      break;
-    } catch (err) {
-      lastErr = err;
-      if (isGeminiAuthKeyError(err)) {
-        authRejectedModes.add(attempt.vertexai);
+  for (let keyIdx = 0; keyIdx < apiKeys.length; keyIdx += 1) {
+    const apiKey = apiKeys[keyIdx];
+    const attempts = getAssistantAttempts(apiKey);
+    const authRejectedModes = new Set<boolean>();
+
+    for (const attempt of attempts) {
+      // Never spam the API across multiple models in the same mode once the key itself was rejected.
+      if (authRejectedModes.has(attempt.vertexai)) {
+        continue;
       }
+      try {
+        usedModel = attempt.model;
+        response = await caller({
+          apiKey,
+          vertexai: attempt.vertexai,
+          model: attempt.model,
+          contents,
+          systemInstruction,
+          useThinkingConfig: attempt.useThinkingConfig,
+        });
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
+        if (isGeminiAuthKeyError(err)) {
+          authRejectedModes.add(attempt.vertexai);
+          continue;
+        }
+        // If quota is exhausted and a backup key is available, switch to the next key immediately.
+        if (isGeminiQuotaError(err) && keyIdx + 1 < apiKeys.length) {
+          break;
+        }
+      }
+    }
+
+    if (response) {
+      break;
+    }
+
+    if (keyIdx + 1 < apiKeys.length) {
+      console.warn(
+        `[Gemini Assistant] Key slot #${keyIdx + 1} failed (${usedModel}); falling back to backup key #${keyIdx + 2}.`,
+      );
     }
   }
 
   if (!response) {
     const raw = lastErr instanceof Error ? lastErr.message : String(lastErr ?? 'Gemini API error');
-    const lower = raw.toLowerCase();
     const errStatus =
       lastErr && typeof lastErr === 'object' && 'status' in lastErr
         ? String((lastErr as { status: unknown }).status)
         : '';
     if (isGeminiAuthKeyError(lastErr)) {
       console.warn(
-        `[Gemini Assistant] GEMINI_API_KEY rejected (${errStatus || '400/403'}). Update GEMINI_API_KEY in Settings > Secrets.`,
+        `[Gemini Assistant] All configured Gemini API keys rejected (${errStatus || '400/403'}). Update GEMINI_API_KEY / GEMINI_API_KEY_2 in Settings > Secrets.`,
       );
       throw new GeminiConfigError(
         params.lang === 'ru'
-          ? `Ключ GEMINI_API_KEY недействителен или нет доступа (${errStatus || '400'}). Укажите действующий ключ Gemini API (AIza...) в Settings > Secrets.`
+          ? `Настроенные ключи GEMINI_API_KEY / GEMINI_API_KEY_2 недействительны или нет доступа (${errStatus || '400'}). Проверьте ключи в Settings > Secrets.`
           : params.lang === 'en'
-            ? `GEMINI_API_KEY is invalid or unauthorized (${errStatus || '400'}). Please set a valid Gemini API key (AIza...) in Settings > Secrets.`
-            : `GEMINI_API_KEY yaroqsiz yoki ruxsati yo‘q (${errStatus || '400'}). Settings > Secrets bo‘limiga Google AI Studio’dan olingan haqiqiy API kalitni (AIza...) kiriting.`,
+            ? `Configured GEMINI_API_KEY / GEMINI_API_KEY_2 failed authorization (${errStatus || '400'}). Please check your keys in Settings > Secrets.`
+            : `Ulangan GEMINI_API_KEY / GEMINI_API_KEY_2 kalitlari yaroqsiz yoki ruxsati yo‘q (${errStatus || '400'}). Settings > Secrets bo‘limini tekshiring.`,
         503,
       );
     }
-    if (lower.includes('resource_exhausted') || lower.includes('429') || lower.includes('quota')) {
-      console.warn('[Gemini Assistant] Gemini API quota exhausted (429).');
+    if (isGeminiQuotaError(lastErr)) {
+      console.warn('[Gemini Assistant] Gemini API quota exhausted (429) across configured keys.');
       throw new GeminiConfigError(
         params.lang === 'ru'
-          ? 'Превышена квота Gemini API. Попробуйте чуть позже или проверьте Settings > Secrets.'
+          ? 'Превышена квота Gemini API для настроенных ключей. Попробуйте позже или добавьте резервный GEMINI_API_KEY_2 в Settings > Secrets.'
           : params.lang === 'en'
-            ? 'Gemini API quota exceeded. Please try again shortly or check Settings > Secrets.'
-            : 'Gemini API limiti tugadi. Birozdan so‘ng qayta urinib ko‘ring yoki Settings > Secrets bo‘limini tekshiring.',
+            ? 'Gemini API quota exceeded across configured keys. Please retry shortly or add a backup GEMINI_API_KEY_2 in Settings > Secrets.'
+            : 'Sozlangan Gemini API kalitlari bo‘yicha limit tugadi. Birozdan so‘ng qayta urinib ko‘ring yoki Settings > Secrets bo‘limiga zaxira GEMINI_API_KEY_2 qo‘shing.',
         429,
       );
     }
