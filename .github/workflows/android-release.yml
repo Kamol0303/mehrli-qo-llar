@@ -6,7 +6,7 @@ on:
       api_url:
         description: 'Backend API URL (must start with https://)'
         required: true
-        default: 'https://ais-pre-qklrabiwvmysvkgylkte2l-105846898450.asia-southeast1.run.app/api'
+        default: 'https://mexrliqollar.uz/api'
       version_code:
         description: 'Play Store versionCode (integer, increment per upload)'
         required: true
