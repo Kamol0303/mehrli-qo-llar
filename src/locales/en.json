@@ -2143,5 +2143,8 @@
     "contact_title": "4. Contact",
     "contact_desc": "Privacy & support contact: support@mexrliqollar.uz | omonovkamolbek0@gmail.com",
     "link_label": "Privacy Policy"
+  },
+  "location_disclosure": {
+    "message": "Location Access Disclosure\n\nMehrli Qollar collects location data to enable safety tracking during active orders (\"on the way\" and \"in progress\") and one-tap SOS emergency alerts to trusted contacts and the safety center even when the app is closed or not in use.\n\nContinue to grant permission?"
   }
 }

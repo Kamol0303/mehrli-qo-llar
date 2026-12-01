@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Capacitor } from '@capacitor/core';
-import { Geolocation } from '@capacitor/geolocation';
+import { getCurrentPosition as getDevicePosition } from '../lib/geolocation';
 import {
   AlertTriangle,
   Baby,
@@ -194,30 +194,12 @@ export default function YandexHomePage() {
   const safeWorkerCount = Math.max(2, Math.min(100, Math.round(Number(workerCount) || 15)));
   const estimatedTotalPrice = orderMode === 'brigada' ? currentUnitPrice * safeWorkerCount : currentUnitPrice;
 
-  // Locate current GPS position cleanly
+  // Locate current GPS position cleanly (shows Prominent Disclosure first)
   const locateMe = useCallback(async () => {
     setGpsError(false);
     try {
-      let lat: number;
-      let lng: number;
-      if (Capacitor.isNativePlatform()) {
-        const pos = await Geolocation.getCurrentPosition({ timeout: 6000, enableHighAccuracy: true });
-        lat = pos.coords.latitude;
-        lng = pos.coords.longitude;
-      } else if ('geolocation' in navigator) {
-        const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
-          navigator.geolocation.getCurrentPosition(resolve, reject, {
-            timeout: 5000,
-            enableHighAccuracy: true,
-          });
-        });
-        lat = pos.coords.latitude;
-        lng = pos.coords.longitude;
-      } else {
-        setGpsError(true);
-        return;
-      }
-      const next: [number, number] = [lat, lng];
+      const pos = await getDevicePosition({ highAccuracy: true });
+      const next: [number, number] = [pos.latitude, pos.longitude];
       setUserLocation(next);
       setSelectedPin(next);
       setMapCenter(next);

@@ -1,9 +1,41 @@
 import { Capacitor } from '@capacitor/core';
+import i18n from '../i18n';
+import { confirmDialog } from './appDialog';
+
+const DISCLOSURE_KEY = 'mq_location_disclosure_accepted_v1';
 
 export interface Coords {
   latitude: number;
   longitude: number;
   accuracy?: number;
+}
+
+/**
+ * Google Play Prominent Disclosure: shown before requesting runtime location
+ * permissions on native or web so users understand background/safety usage.
+ */
+export async function ensureLocationDisclosureConsent(): Promise<boolean> {
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(DISCLOSURE_KEY) === '1') {
+      return true;
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+  const accepted = await confirmDialog(
+    i18n.t('location_disclosure.message', {
+      defaultValue:
+        'Mehrli Qollar collects location data to enable safety tracking during active orders and SOS emergency alerts even when the app is closed or not in use. Continue to grant permission?',
+    }),
+  );
+  if (accepted) {
+    try {
+      localStorage.setItem(DISCLOSURE_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+  }
+  return accepted;
 }
 
 /**
@@ -13,6 +45,11 @@ export interface Coords {
  */
 export async function getCurrentPosition(options?: { highAccuracy?: boolean }): Promise<Coords> {
   const highAccuracy = options?.highAccuracy ?? false;
+
+  const consented = await ensureLocationDisclosureConsent();
+  if (!consented) {
+    throw new Error('Lokatsiya ruxsati berilmadi');
+  }
 
   if (Capacitor.isNativePlatform()) {
     const { Geolocation } = await import('@capacitor/geolocation');
