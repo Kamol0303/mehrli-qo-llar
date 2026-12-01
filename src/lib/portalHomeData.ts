@@ -126,8 +126,10 @@ export function resolveInitialDistrictPreset(
   raw: string | null | undefined,
 ): { name: string; lat: number; lng: number } | null {
   if (!raw) return null;
-  const target = raw.trim().toLowerCase();
-  const matched = SAMARKAND_DISTRICTS.find((d) => d.name.toLowerCase() === target);
+  const norm = (s: string) =>
+    s.trim().toLowerCase().replace(/ö/g, 'o').replace(/ğ/g, 'g').replace(/ş/g, 'sh').replace(/ç/g, 'ch');
+  const target = norm(raw);
+  const matched = SAMARKAND_DISTRICTS.find((d) => norm(d.name) === target);
   return matched ? { name: matched.name, lat: matched.lat, lng: matched.lng } : null;
 }
 

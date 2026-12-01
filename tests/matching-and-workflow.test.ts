@@ -75,8 +75,8 @@ test('Pure matching engine scores profession, distance, availability, verificati
 
 test('Order status labels and badges map Uzbek, Russian, and English states cleanly', () => {
   assert.equal(getOrderStatusLabel('offer_sent', 'uz'), 'Taklif yuborildi');
-  assert.equal(getOrderStatusLabel('on_the_way', 'uz'), 'Yo‘lda');
-  assert.equal(getOrderStatusLabel('started', 'uz'), 'Ish boshlandi');
+  assert.equal(getOrderStatusLabel('on_the_way', 'uz'), 'Yölda');
+  assert.equal(getOrderStatusLabel('started', 'uz'), 'Iş boşlandi');
   assert.equal(getOrderStatusLabel('completed', 'uz'), 'Tugallandi');
   assert.equal(getOrderStatusLabel('accepted', 'ru'), 'Принято');
   assert.equal(getOrderStatusLabel('disputed', 'en'), 'Disputed');

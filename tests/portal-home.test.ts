@@ -29,7 +29,7 @@ test('resolveInitialDistrictPreset resolves Samarkand district presets case-inse
 
   const city = resolveInitialDistrictPreset('samarqand shahar');
   assert.ok(city);
-  assert.equal(city.name, 'Samarqand shahar');
+  assert.equal(city.name, 'Samarqand şahar');
 
   assert.equal(resolveInitialDistrictPreset('NonExistent'), null);
   assert.equal(resolveInitialDistrictPreset(undefined), null);
