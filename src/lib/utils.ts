@@ -34,6 +34,7 @@ export function toJsDate(value: unknown): Date | null {
 export const normalizeLanguageCode = (lang?: string) => {
   if (!lang) return 'uz';
   const normalized = lang.toLowerCase();
+  if (normalized === 'uz_cyrl' || normalized === 'uz-cyrl' || normalized.includes('cyrl')) return 'uz_cyrl';
   if (normalized.startsWith('uz')) return 'uz';
   if (normalized.startsWith('ru')) return 'ru';
   if (normalized.startsWith('en')) return 'en';

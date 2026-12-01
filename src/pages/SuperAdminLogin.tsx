@@ -102,7 +102,7 @@ export default function SuperAdminLogin() {
           <div className="flex justify-end mb-4">
             <div className="flex items-center gap-1 bg-white/10 p-1 rounded-xl border border-white/10">
               <Globe className="w-3.5 h-3.5 text-white/60 ml-1.5 mr-0.5" />
-              {(['uz', 'ru', 'en'] as const).map((lng) => (
+              {(['uz', 'uz_cyrl', 'ru', 'en'] as const).map((lng) => (
                 <button
                   key={lng}
                   type="button"
@@ -113,7 +113,7 @@ export default function SuperAdminLogin() {
                       : 'text-white/60 hover:text-white'
                   }`}
                 >
-                  {lng}
+                  {lng === 'uz_cyrl' ? 'ўз' : lng}
                 </button>
               ))}
             </div>

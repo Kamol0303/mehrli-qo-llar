@@ -94,7 +94,7 @@
     "cancel": "Cancel",
     "delete": "Delete",
     "edit": "Edit",
-    "uzbek": "Oʻzbekcha",
+    "uzbek": "Özbekça",
     "russian": "Русский",
     "english": "English",
     "back": "Back",
@@ -204,7 +204,8 @@
     "open_btn": "Open",
     "ok": "OK",
     "cover": "Cover",
-    "preview": "Preview"
+    "preview": "Preview",
+    "uzbek_cyrillic": "Ўзбекча"
   },
   "nav": {
     "jobs_link": "Orders",

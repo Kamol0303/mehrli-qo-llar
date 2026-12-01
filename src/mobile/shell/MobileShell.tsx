@@ -14,7 +14,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
   const location = useLocation();
   const role = userRole || profile?.role;
   const language = normalizeLanguageCode(i18n.resolvedLanguage || i18n.language);
-  const nextLanguage = language === 'uz' ? 'ru' : language === 'ru' ? 'en' : 'uz';
+  const nextLanguage = language === 'uz' ? 'uz_cyrl' : language === 'uz_cyrl' ? 'ru' : language === 'ru' ? 'en' : 'uz';
   const isYandexRoute =
     location.pathname === '/' ||
     location.pathname === '/home' ||
@@ -63,7 +63,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
                 aria-label={t('common.change_language')}
                 title={t('common.change_language')}
               >
-                {language}
+                {language === 'uz_cyrl' ? 'ўз' : language}
               </button>
               <button
                 type="button"

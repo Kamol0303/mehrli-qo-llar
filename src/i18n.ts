@@ -4,6 +4,7 @@ import LanguageDetector from 'i18next-browser-languagedetector';
 import { normalizeLanguageCode } from './lib/utils';
 
 import uz from './locales/uz.json';
+import uz_cyrl from './locales/uz_cyrl.json';
 import ru from './locales/ru.json';
 import en from './locales/en.json';
 
@@ -13,10 +14,11 @@ i18n
   .init({
     resources: {
       uz: { translation: uz },
+      uz_cyrl: { translation: uz_cyrl },
       ru: { translation: ru },
       en: { translation: en }
     },
-    supportedLngs: ['uz', 'ru', 'en'],
+    supportedLngs: ['uz', 'uz_cyrl', 'ru', 'en'],
     fallbackLng: 'uz',
     load: 'languageOnly',
     nonExplicitSupportedLngs: true,

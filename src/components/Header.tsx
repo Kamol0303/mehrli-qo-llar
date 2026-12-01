@@ -27,6 +27,7 @@ export default function Header({ minimalNav = false }: { minimalNav?: boolean })
 
   const languages = [
     { code: 'uz', name: t('common.uzbek'), flag: '🇺🇿' },
+    { code: 'uz_cyrl', name: t('common.uzbek_cyrillic'), flag: '🇺🇿' },
     { code: 'ru', name: t('common.russian'), flag: '🇷🇺' },
     { code: 'en', name: t('common.english'), flag: '🇺🇸' },
   ];

@@ -597,18 +597,18 @@ export default function OnboardingFlow() {
           </div>
 
           <div className="flex items-center gap-1 bg-secondary p-1 rounded-xl">
-            {(['uz', 'ru', 'en'] as const).map((lng) => (
+            {(['uz', 'uz_cyrl', 'ru', 'en'] as const).map((lng) => (
               <button
                 key={lng}
                 type="button"
                 onClick={() => void i18n.changeLanguage(lng)}
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-bold uppercase transition-colors ${
-                  (i18n.resolvedLanguage || i18n.language || 'uz').startsWith(lng)
+                  (i18n.resolvedLanguage || i18n.language || 'uz') === lng
                     ? 'bg-[#102833] text-white'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                {lng}
+                {lng === 'uz_cyrl' ? 'ўз' : lng}
               </button>
             ))}
           </div>

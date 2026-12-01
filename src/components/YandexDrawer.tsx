@@ -150,8 +150,8 @@ export default function YandexDrawer({
               <Globe className="w-4 h-4" />
               <span>{t('drawer.language')}</span>
             </div>
-            <div className="grid grid-cols-3 gap-1.5 bg-secondary p-1 rounded-xl">
-              {(['uz', 'ru', 'en'] as const).map((lng) => (
+            <div className="grid grid-cols-4 gap-1.5 bg-secondary p-1 rounded-xl">
+              {(['uz', 'uz_cyrl', 'ru', 'en'] as const).map((lng) => (
                 <button
                   key={lng}
                   type="button"
@@ -162,7 +162,7 @@ export default function YandexDrawer({
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {lng}
+                  {lng === 'uz_cyrl' ? 'ўз' : lng}
                 </button>
               ))}
             </div>

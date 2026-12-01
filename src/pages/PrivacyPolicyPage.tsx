@@ -23,7 +23,7 @@ export default function PrivacyPolicyPage() {
           </button>
 
           <div className="flex items-center gap-1 rounded-xl border border-border bg-secondary/40 p-1">
-            {(['uz', 'ru', 'en'] as const).map((lang) => (
+            {(['uz', 'uz_cyrl', 'ru', 'en'] as const).map((lang) => (
               <button
                 key={lang}
                 type="button"
@@ -34,7 +34,7 @@ export default function PrivacyPolicyPage() {
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                {lang}
+                {lang === 'uz_cyrl' ? 'ўз' : lang}
               </button>
             ))}
           </div>
