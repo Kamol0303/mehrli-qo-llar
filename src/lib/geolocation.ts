@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import i18n from '../i18n';
-import { confirmDialog } from './appDialog';
+import { appConfirm } from './appDialog';
 
 const DISCLOSURE_KEY = 'mq_location_disclosure_accepted_v1';
 
@@ -22,7 +22,7 @@ export async function ensureLocationDisclosureConsent(): Promise<boolean> {
   } catch {
     /* ignore storage errors */
   }
-  const accepted = await confirmDialog(
+  const accepted = await appConfirm(
     i18n.t('location_disclosure.message', {
       defaultValue:
         'Mehrli Qollar collects location data to enable safety tracking during active orders and SOS emergency alerts even when the app is closed or not in use. Continue to grant permission?',
