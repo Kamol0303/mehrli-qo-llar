@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mehrli Qo‘llar — Canva uchun Tayyor Jadvallar</title>
+  <style>
+    :root {
+      --bg: #fcfbf8;
+      --emerald: #0d6e52;
+      --emerald-dark: #094d39;
+      --mint: #e6f0ec;
+      --border: #d1ddd8;
+      --ink: #111827;
+      --muted: #4b5563;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 20px 60px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+    .hero {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 24px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      color: var(--emerald);
+    }
+    .hero p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 24px;
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .card-head h2 {
+      margin: 0;
+      font-size: 18px;
+      color: var(--ink);
+    }
+    .btn {
+      appearance: none;
+      border: 0;
+      background: var(--emerald);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .btn:hover { background: var(--emerald-dark); }
+    .btn.copied { background: #15803d; }
+    .table-scroll { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      background: #fff;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      background: #0d6e52;
+      color: #ffffff;
+      font-weight: 700;
+    }
+    tr.total td {
+      background: #e6f0ec;
+      font-weight: 700;
+      color: #094d39;
+    }
+    tr.highlight td {
+      background: #f0f6f3;
+      font-weight: 700;
+    }
+    .num { text-align: right; white-space: nowrap; }
+    .ctr { text-align: center; white-space: nowrap; }
+    .hint {
+      margin-top: 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <h1>Mehrli Qo‘llar — Canva’ga 1-bosishda Jadval Nusxalash</h1>
+      <p>
+        Har bir jadval tepasidagi yashil <strong>«Canva uchun nusxalash»</strong> tugmasini bosing va
+        to‘g‘ridan-to‘g‘ri Canva slaydiga o‘tib <strong>Ctrl + V</strong> (yoki Mac’da <strong>Cmd + V</strong>) qiling —
+        jadval barcha ustun va qatorlari bilan <strong>avtomatik</strong> tushadi.
+      </p>
+    </div>
+
+    <!-- JADVAL 1: MINIMAL -->
+    <div class="card">
+      <div class="card-head">
+        <h2>1. ENG MINIMAL REJA — 300 mln so‘m (~$25,000 · 12 oy)</h2>
+        <button class="btn" onclick="copyTable('tbl-min', this)">Canva uchun nusxalash</button>
+      </div>
+      <div class="table-scroll">
+        <table id="tbl-min">
+          <thead>
+            <tr>
+              <th class="ctr">№</th>
+              <th>Yo‘nalish</th>
+              <th>Nimaga sarflanadi</th>
+              <th class="num">Summa (so‘m)</th>
+              <th class="num">USD (~)</th>
+              <th class="ctr">Ulushi</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="ctr">1</td>
+              <td><strong>Jamoa (12 oy)</strong></td>
+              <td>CTO/Dev, B2B/B2G sotuv, Support/Moderator</td>
+              <td class="num">156 mln</td>
+              <td class="num">~$12,950</td>
+              <td class="ctr">52%</td>
+            </tr>
+            <tr>
+              <td class="ctr">2</td>
+              <td><strong>Marketing va B2B/B2G</strong></td>
+              <td>14 viloyat taqdimot, SMM, target reklama</td>
+              <td class="num">42 mln</td>
+              <td class="num">~$3,487</td>
+              <td class="ctr">14%</td>
+            </tr>
+            <tr>
+              <td class="ctr">3</td>
+              <td><strong>Texnologiya va Server</strong></td>
+              <td>TAS-IX VPS (O‘RQ-547), Eskiz SMS, Gemini API, App Store/Play</td>
+              <td class="num">33 mln</td>
+              <td class="num">~$2,739</td>
+              <td class="ctr">11%</td>
+            </tr>
+            <tr>
+              <td class="ctr">4</td>
+              <td><strong>Zaxira fondi</strong></td>
+              <td>Kutilmagan xarajatlar va barqarorlik</td>
+              <td class="num">30 mln</td>
+              <td class="num">~$2,490</td>
+              <td class="ctr">10%</td>
+            </tr>
+            <tr>
+              <td class="ctr">5</td>
+              <td><strong>Ofis va Xizmat safari</strong></td>
+              <td>Viloyat hokimliklari uchrashuvlari, aloqa</td>
+              <td class="num">24 mln</td>
+              <td class="num">~$1,992</td>
+              <td class="ctr">8%</td>
+            </tr>
+            <tr>
+              <td class="ctr">6</td>
+              <td><strong>Yuridik va Buxgalteriya</strong></td>
+              <td>MChJ ochish, shartnomalar, buxgalteriya, pd.gov.uz</td>
+              <td class="num">15 mln</td>
+              <td class="num">~$1,245</td>
+              <td class="ctr">5%</td>
+            </tr>
+            <tr class="total">
+              <td class="ctr">JAMI</td>
+              <td>ENG MINIMAL</td>
+              <td>12 oylik O‘zbekiston bo‘ylab ishga tushirish</td>
+              <td class="num">300 mln</td>
+              <td class="num">~$24,905</td>
+              <td class="ctr">100%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- JADVAL 2: MAKSIMAL -->
+    <div class="card">
+      <div class="card-head">
+        <h2>2. ENG MAKSIMAL REJA — 1,2 mlrd so‘m (~$100,000 · 18 oy · 16% Zaxira)</h2>
+        <button class="btn" onclick="copyTable('tbl-max', this)">Canva uchun nusxalash</button>
+      </div>
+      <div class="table-scroll">
+        <table id="tbl-max">
+          <thead>
+            <tr>
+              <th class="ctr">№</th>
+              <th>Yo‘nalish</th>
+              <th>Nimaga sarflanadi</th>
+              <th class="num">Summa (so‘m)</th>
+              <th class="num">USD (~)</th>
+              <th class="ctr">Ulushi</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="ctr">1</td>
+              <td><strong>Jamoa (18 oy)</strong></td>
+              <td>Backend/Frontend/Mobile, Sales, Marketing, 24/7 Support, Buxgalteriya</td>
+              <td class="num">540 mln</td>
+              <td class="num">~$44,828</td>
+              <td class="ctr">45%</td>
+            </tr>
+            <tr>
+              <td class="ctr">2</td>
+              <td><strong>Marketing va Eksport</strong></td>
+              <td>14 viloyat kampaniyasi, Qozog‘iston/MO pilot, PR va tadbirlar</td>
+              <td class="num">216 mln</td>
+              <td class="num">~$17,931</td>
+              <td class="ctr">18%</td>
+            </tr>
+            <tr class="highlight">
+              <td class="ctr">3</td>
+              <td>Zaxira fondi (kuchaytirilgan)</td>
+              <td>10% (120 mln) asosiy + Xalqaro yuridik o‘rniga 6% (72 mln)</td>
+              <td class="num">192 mln</td>
+              <td class="num">~$15,939</td>
+              <td class="ctr">16%</td>
+            </tr>
+            <tr>
+              <td class="ctr">4</td>
+              <td><strong>Texnologiya &amp; AI Server</strong></td>
+              <td>TAS-IX + Qozog‘iston klasteri, AI/OCR, Eskiz SMS, xavfsizlik</td>
+              <td class="num">144 mln</td>
+              <td class="num">~$11,954</td>
+              <td class="ctr">12%</td>
+            </tr>
+            <tr>
+              <td class="ctr">5</td>
+              <td><strong>Ofis, Texnika va Safar</strong></td>
+              <td>Jamoa ofisi, texnika, viloyatlar va Qozog‘istonga safarlar</td>
+              <td class="num">108 mln</td>
+              <td class="num">~$8,966</td>
+              <td class="ctr">9%</td>
+            </tr>
+            <tr class="total">
+              <td class="ctr">JAMI</td>
+              <td>ENG MAKSIMAL</td>
+              <td>18 oylik O‘zbekiston + Markaziy Osiyoga eksport</td>
+              <td class="num">1 200 mln</td>
+              <td class="num">~$99,618</td>
+              <td class="ctr">100%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- JADVAL 3: TAQQOSLASH -->
+    <div class="card">
+      <div class="card-head">
+        <h2>3. QISQA TAQQOSLASH (50 mln vs 300 mln vs 1,2 mlrd)</h2>
+        <button class="btn" onclick="copyTable('tbl-cmp', this)">Canva uchun nusxalash</button>
+      </div>
+      <div class="table-scroll">
+        <table id="tbl-cmp">
+          <thead>
+            <tr>
+              <th>Ko‘rsatkich</th>
+              <th>50 mln so‘m (~$4,150)</th>
+              <th>300 mln so‘m (~$25,000) — Minimal</th>
+              <th>1,2 mlrd so‘m (~$100,000) — Maksimal</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Muddat</strong></td>
+              <td>3–6 oy</td>
+              <td>12 oy</td>
+              <td>18 oy</td>
+            </tr>
+            <tr>
+              <td><strong>Qamrov</strong></td>
+              <td>Faqat 1 ta tuman</td>
+              <td>O‘zbekiston (14 hudud)</td>
+              <td>O‘zbekiston + Qozog‘iston (MO)</td>
+            </tr>
+            <tr>
+              <td><strong>Jamoa</strong></td>
+              <td>1–2 kishi</td>
+              <td>3–4 mutaxassis</td>
+              <td>6–8 mutaxassis</td>
+            </tr>
+            <tr>
+              <td><strong>Qoplash ($4,150 tarif)</strong></td>
+              <td>1 ta shartnoma</td>
+              <td>6 ta yillik shartnoma</td>
+              <td>24 ta yillik shartnoma</td>
+            </tr>
+            <tr>
+              <td><strong>Zaxira</strong></td>
+              <td>5 mln (10%)</td>
+              <td>30 mln (10%)</td>
+              <td>192 mln (16%)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="hint">
+        Maslahat: Agar Canva bo‘sh slaydga qo‘yganda katakchalarga emas matnga aylansa, slaydga avval bitta bo‘sh Table tashlab (Elements → Table), A1 katakchasiga Ctrl+V bosing — avtomatik to‘ladi.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function tableToTsv(tableEl) {
+      const rows = Array.from(tableEl.querySelectorAll('tr'));
+      return rows
+        .map((tr) =>
+          Array.from(tr.querySelectorAll('th, td'))
+            .map((cell) => cell.innerText.replace(/\s+/g, ' ').trim())
+            .join('\t')
+        )
+        .join('\n');
+    }
+
+    function tableToCleanHtml(tableEl) {
+      const clone = tableEl.cloneNode(true);
+      clone.setAttribute('style', 'border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px;');
+      clone.querySelectorAll('th').forEach((th) => {
+        th.setAttribute('style', 'background-color:#0d6e52;color:#ffffff;font-weight:bold;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;');
+      });
+      clone.querySelectorAll('tr').forEach((tr) => {
+        const isTotal = tr.classList.contains('total');
+        const isHi = tr.classList.contains('highlight');
+        tr.querySelectorAll('td').forEach((td) => {
+          const bg = isTotal ? '#e6f0ec' : isHi ? '#f0f6f3' : '#ffffff';
+          const fw = isTotal || isHi ? 'bold' : 'normal';
+          td.setAttribute('style', `background-color:${bg};font-weight:${fw};border:1px solid #cbd5e1;padding:8px 10px;`);
+        });
+      });
+      return clone.outerHTML;
+    }
+
+    async function copyTable(tableId, btn) {
+      const tableEl = document.getElementById(tableId);
+      const html = tableToCleanHtml(tableEl);
+      const tsv = tableToTsv(tableEl);
+      const orig = btn.textContent;
+
+      let ok = false;
+      if (navigator.clipboard && window.ClipboardItem) {
+        try {
+          const item = new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([tsv], { type: 'text/plain' }),
+          });
+          await navigator.clipboard.write([item]);
+          ok = true;
+        } catch (e) {
+          ok = false;
+        }
+      }
+
+      if (!ok) {
+        const range = document.createRange();
+        range.selectNode(tableEl);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        ok = document.execCommand('copy');
+        sel.removeAllRanges();
+      }
+
+      btn.textContent = ok ? 'Nusxalandi! Endi Canva’da Ctrl+V bosing' : 'Jadvalni sichqoncha bilan belgilab Ctrl+C qiling';
+      if (ok) btn.classList.add('copied');
+      setTimeout(() => {
+        btn.textContent = orig;
+        btn.classList.remove('copied');
+      }, 2800);
+    }
+  </script>
+</body>
+</html>
