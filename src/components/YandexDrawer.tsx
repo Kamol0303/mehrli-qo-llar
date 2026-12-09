@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Capacitor } from '@capacitor/core';
 import {
   Building2,
   CreditCard,
@@ -86,7 +87,7 @@ export default function YandexDrawer({
         aria-label={t('drawer.menu')}
         className="relative z-10 w-[84vw] max-w-[330px] h-full bg-card border-r border-border shadow-2xl flex flex-col"
       >
-        <div className="p-5 bg-[#102833] text-white flex items-center justify-between">
+        <div className="px-5 pb-5 pt-[calc(env(safe-area-inset-top)+1.25rem)] bg-[#102833] text-white flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-11 h-11 rounded-2xl bg-white/15 border border-[#c6a15b]/60 flex items-center justify-center overflow-hidden shrink-0">
               {profile?.photoUrl ? (
@@ -114,7 +115,7 @@ export default function YandexDrawer({
 
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
           <Link
-            to="/"
+            to={Capacitor.isNativePlatform() ? '/xarita' : '/'}
             onClick={onClose}
             className="flex items-center gap-3.5 min-h-[48px] px-4 py-3 rounded-2xl text-sm font-semibold text-foreground hover:bg-secondary transition-colors"
           >
@@ -169,7 +170,7 @@ export default function YandexDrawer({
           </div>
         </nav>
 
-        <div className="p-4 border-t border-border space-y-2">
+        <div className="px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] border-t border-border space-y-2">
           {confirmLogout && (
             <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 text-xs text-amber-900 dark:text-amber-200">
               {t('drawer.active_logout_warning')}

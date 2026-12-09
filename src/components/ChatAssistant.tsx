@@ -234,17 +234,19 @@ export default function ChatAssistant() {
         onClick={() => setIsOpen((v) => !v)}
         aria-label={isOpen ? copy.ariaClose : copy.ariaOpen}
         aria-expanded={isOpen}
-        className={`fixed right-4 md:right-5 md:top-auto md:bottom-5 z-[620] flex min-h-[52px] items-center justify-center rounded-2xl bg-[#102833] text-white shadow-2xl ring-2 ring-[#c6a15b]/75 hover:bg-[#143544] transition-colors ${
-          isHomeMap ? 'top-[74px]' : 'bottom-5'
+        className={`fixed right-4 md:right-5 md:top-auto md:bottom-5 z-[620] flex min-h-[44px] items-center justify-center rounded-2xl bg-[#102833] text-white shadow-xl ring-2 ring-[#c6a15b]/75 hover:bg-[#143544] transition-colors ${
+          isHomeMap
+            ? 'top-[calc(env(safe-area-inset-top)+4.35rem)]'
+            : 'bottom-[calc(env(safe-area-inset-bottom)+1.25rem)]'
         } ${
-          isOpen ? 'w-[52px] p-0' : 'gap-2.5 pl-2 pr-3.5 py-1.5'
+          isOpen ? 'w-[44px] p-0' : 'gap-2 pl-1.5 pr-3 py-1'
         }`}
       >
         {isOpen ? (
-          <X size={22} />
+          <X size={20} />
         ) : (
           <>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-sm">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-sm">
               <BrandLogoAvatar alt="Mehrli Qöllar" sizeClass="h-full w-full" />
             </span>
             <span className="hidden sm:inline text-xs font-extrabold tracking-tight text-white whitespace-nowrap">
@@ -265,12 +267,14 @@ export default function ChatAssistant() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.96 }}
             transition={{ duration: 0.18 }}
-            className={`fixed right-4 md:right-5 md:top-auto md:bottom-22 z-[700] flex flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#0f222c] text-slate-100 shadow-2xl transition-all duration-200 ${
-              isHomeMap ? 'top-[136px]' : 'bottom-22'
+            className={`fixed right-4 md:right-5 md:top-auto md:bottom-22 z-[760] flex flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#0f222c] text-slate-100 shadow-2xl transition-all duration-200 ${
+              isHomeMap
+                ? 'top-[calc(env(safe-area-inset-top)+7.75rem)]'
+                : 'bottom-[calc(env(safe-area-inset-bottom)+5rem)]'
             } ${
               isExpanded
-                ? 'w-[calc(100vw-2rem)] md:w-[540px] h-[min(calc(100dvh-156px),680px)] md:h-[min(78vh,680px)]'
-                : 'w-[calc(100vw-2rem)] md:w-[390px] h-[min(calc(100dvh-156px),540px)] md:h-[min(74vh,560px)]'
+                ? 'w-[calc(100vw-2rem)] md:w-[540px] h-[min(calc(100dvh-10rem),680px)] md:h-[min(78vh,680px)]'
+                : 'w-[calc(100vw-2rem)] md:w-[390px] h-[min(calc(100dvh-10rem),520px)] md:h-[min(74vh,560px)]'
             }`}
           >
             {/* Header */}

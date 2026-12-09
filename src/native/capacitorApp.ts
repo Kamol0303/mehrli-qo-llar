@@ -12,6 +12,7 @@ export async function initNativeShell(onOfflineChange?: (offline: boolean) => vo
   if (!isNativeApp()) return;
 
   try {
+    await StatusBar.setOverlaysWebView({ overlay: false });
     await StatusBar.setStyle({ style: Style.Light });
     await StatusBar.setBackgroundColor({ color: '#0f172a' });
   } catch {

@@ -1726,7 +1726,13 @@
     "custom_rate_invalid_error": "Enter a valid amount (min. 50,000 UZS)",
     "custom_rate_too_high_error": "Amount cannot exceed 50,000,000 UZS",
     "custom_rate_reset": "Use recommended tariff",
-    "total_rate_label": "Offered rate"
+    "total_rate_label": "Offered rate",
+    "sheet_hide": "Hide",
+    "sheet_open": "Menu",
+    "sheet_expand": "Expand",
+    "sheet_collapse_aria": "Collapse menu to bottom",
+    "sheet_expand_aria": "Expand menu",
+    "order_already_expired": "Order has already expired"
   },
   "drawer": {
     "menu": "Menu",

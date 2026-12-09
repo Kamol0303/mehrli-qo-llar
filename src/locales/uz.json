@@ -1726,7 +1726,13 @@
     "custom_rate_invalid_error": "Töğri raqam kiriting (kamida 50 000 söm)",
     "custom_rate_too_high_error": "Kiritilgan narx 50 000 000 sömdan oşmasligi kerak",
     "custom_rate_reset": "Tavsiya etilgan narxga qaytariş",
-    "total_rate_label": "Taklif narxi"
+    "total_rate_label": "Taklif narxi",
+    "sheet_hide": "Pastga",
+    "sheet_open": "Menyu",
+    "sheet_expand": "Kattalashtiriş",
+    "sheet_collapse_aria": "Menyuni pastga tuşiriş",
+    "sheet_expand_aria": "Menyuni oçiş",
+    "order_already_expired": "Buyurtma muddati allaqachon tugagan"
   },
   "drawer": {
     "menu": "Menyu",

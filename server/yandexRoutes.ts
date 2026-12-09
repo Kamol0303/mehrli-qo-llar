@@ -1196,6 +1196,15 @@ export function attachYandexRoutes(router: express.Router, deps: YandexRouterDep
 
     const check = canTransitionOrder(currentStatus, nextStatusRaw, { contractSigned });
     if ('reason' in check) {
+      if (
+        nextStatusRaw === 'bekor_qilindi' &&
+        (currentStatus === 'muddati_otdi' || currentStatus === 'bekor_qilindi')
+      ) {
+        return res.json({
+          order: formatOrderRow(row, { includeExactEmployerLocation: isEmployer || isWorker || isAdmin }),
+          alreadyTerminal: true,
+        });
+      }
       return res.status(400).json({ code: check.code, message: check.reason });
     }
 

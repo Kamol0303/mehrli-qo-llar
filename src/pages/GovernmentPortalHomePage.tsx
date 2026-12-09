@@ -165,7 +165,7 @@ export default function GovernmentPortalHomePage() {
       }`}
     >
       {/* A. Top Information Bar */}
-      <div className="bg-[#0d2633] text-white border-b border-white/10">
+      <div className="bg-[#0d2633] text-white border-b border-white/10 pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 py-2.5 text-xs">
           <div className="flex items-center gap-2 min-w-0 text-slate-200">
             <MapPin className="h-3.5 w-3.5 text-[#c6a15b] shrink-0" aria-hidden="true" />

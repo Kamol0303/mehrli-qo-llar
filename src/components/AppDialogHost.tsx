@@ -33,11 +33,15 @@ export default function AppDialogHost() {
   };
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-4 bg-black/60" role="presentation" onClick={close}>
+    <div
+      className="fixed inset-0 z-[1400] flex items-end sm:items-center justify-center px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] bg-black/60 backdrop-blur-[2px]"
+      role="presentation"
+      onClick={close}
+    >
       <div
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-md rounded-3xl bg-white text-slate-900 shadow-2xl p-5"
+        className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-3xl bg-white text-slate-900 shadow-2xl p-5"
         style={{ colorScheme: 'light' }}
         onClick={(event) => event.stopPropagation()}
       >

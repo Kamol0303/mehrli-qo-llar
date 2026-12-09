@@ -1726,7 +1726,13 @@
     "custom_rate_invalid_error": "Тўғри рақам киритинг (камида 50 000 сўм)",
     "custom_rate_too_high_error": "Киритилган нарх 50 000 000 сўмдан ошмаслиги керак",
     "custom_rate_reset": "Тавсия этилган нархга қайтариш",
-    "total_rate_label": "Таклиф нархи"
+    "total_rate_label": "Таклиф нархи",
+    "sheet_hide": "Пастга",
+    "sheet_open": "Меню",
+    "sheet_expand": "Катталаштириш",
+    "sheet_collapse_aria": "Менюни пастга тушириш",
+    "sheet_expand_aria": "Менюни очиш",
+    "order_already_expired": "Буюртма муддати аллақачон тугаган"
   },
   "drawer": {
     "menu": "Меню",

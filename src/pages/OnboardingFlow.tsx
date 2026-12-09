@@ -54,9 +54,11 @@ export default function OnboardingFlow() {
 
   const search = new URLSearchParams(location.search);
   const autostart = search.get('autostart') === '1';
+  const modeParam = search.get('mode');
+  const isNative = Capacitor.isNativePlatform();
 
   const [step, setStep] = useState<Step>(() => {
-    if (autostart) return 'login';
+    if (autostart || isNative || modeParam === 'register' || modeParam === 'login') return 'login';
     try {
       return localStorage.getItem(LANG_CHOSEN_KEY) ? 'login' : 'language';
     } catch {
@@ -69,7 +71,9 @@ export default function OnboardingFlow() {
 
   // Password, Phone & JSHSHIR Auth States
   const [authMode, setAuthMode] = useState<'login' | 'register'>(() => {
-    return search.get('mode') === 'register' ? 'register' : 'login';
+    if (modeParam === 'login') return 'login';
+    if (modeParam === 'register' || isNative) return 'register';
+    return 'login';
   });
   const [identifierMode, setIdentifierMode] = useState<'phone' | 'jshshir'>('phone');
   const [loginPhone, setLoginPhone] = useState(() => {
@@ -579,7 +583,7 @@ export default function OnboardingFlow() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center px-4 py-8">
+    <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center px-4 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
       <div className="w-full max-w-md bg-card border border-border rounded-3xl shadow-xl p-6 sm:p-8 space-y-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">

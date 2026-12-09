@@ -40,6 +40,14 @@ export default function MobileShell({ children }: { children: React.ReactNode })
     isYandexRoute ||
     location.pathname.startsWith('/super-admin-login');
 
+  const selfPaddedRoute =
+    location.pathname === '/' ||
+    location.pathname === '/home' ||
+    location.pathname === '/xarita' ||
+    location.pathname === '/map' ||
+    location.pathname === '/buyurtma' ||
+    location.pathname.startsWith('/auth');
+
   const showAdminHeader = role === 'admin' || role === 'super_admin';
 
   return (
@@ -96,7 +104,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
       <main
         className={cn(
           'flex-1 min-h-0',
-          hideTopBar && 'pt-[env(safe-area-inset-top)]',
+          hideTopBar && !selfPaddedRoute && 'pt-[env(safe-area-inset-top)]',
           !hideTabs && 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]',
         )}
       >

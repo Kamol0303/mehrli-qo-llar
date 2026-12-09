@@ -9,6 +9,8 @@ import {
   Banknote,
   Building2,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   CreditCard,
   FileSignature,
@@ -19,6 +21,7 @@ import {
   MapPin,
   Menu,
   MessageSquare,
+  Minimize2,
   Minus,
   Navigation,
   Phone,
@@ -150,6 +153,11 @@ export default function YandexHomePage() {
   const [ratingComment, setRatingComment] = useState('');
   const [sosFeedback, setSosFeedback] = useState<string | null>(null);
 
+  // Swipeable / collapsible bottom sheet state
+  const [sheetSnap, setSheetSnap] = useState<'collapsed' | 'half' | 'expanded'>('half');
+  const [sheetDragY, setSheetDragY] = useState(0);
+  const sheetDragRef = useRef<{ startY: number; startSnap: 'collapsed' | 'half' | 'expanded'; pointerId: number } | null>(null);
+
   const lastOrderRef = useRef<YandexOrder | null>(null);
   lastOrderRef.current = activeOrder;
 
@@ -245,7 +253,11 @@ export default function YandexHomePage() {
           }
         }
       }
-      setActiveOrder(order);
+      const cleanOrder =
+        order && !['muddati_otdi', 'bekor_qilindi', 'yakunlandi'].includes(order.status)
+          ? order
+          : null;
+      setActiveOrder(cleanOrder);
 
       if (isWorker) {
         const [st, off] = await Promise.all([
@@ -335,6 +347,13 @@ export default function YandexHomePage() {
     }, 6000);
     return () => window.clearInterval(timer);
   }, [user, isWorker, activeOrder?.id, activeOrder?.status, userLocation, selectedPin]);
+
+  // Automatically bring sheet up from collapsed when incoming worker offer or rating arrives
+  useEffect(() => {
+    if (activeOffer || ratingOrder) {
+      setSheetSnap((prev) => (prev === 'collapsed' ? 'half' : prev));
+    }
+  }, [activeOffer, ratingOrder]);
 
   // Countdown clock for incoming worker offer (skipped when offer stays open until accepted)
   useEffect(() => {
@@ -436,6 +455,10 @@ export default function YandexHomePage() {
         setActiveOrder(null);
         setCancelOpen(false);
         setCancelReason('');
+        if ((res as { alreadyTerminal?: boolean })?.alreadyTerminal) {
+          showToast(t('yandex.order_already_expired'));
+        }
+        await syncOrderAndWorker();
       } else if (nextStatus === 'yakunlandi') {
         setActiveOrder(null);
         setRatingOrder(res.order);
@@ -443,7 +466,16 @@ export default function YandexHomePage() {
         await syncOrderAndWorker();
       }
     } catch (err) {
-      setUiError(err instanceof Error ? err.message : t('errors.unexpected'));
+      const msg = err instanceof Error ? err.message : t('errors.unexpected');
+      if (nextStatus === 'bekor_qilindi' && /muddati_otdi|bekor_qilindi/i.test(msg)) {
+        setActiveOrder(null);
+        setCancelOpen(false);
+        setCancelReason('');
+        showToast(t('yandex.order_already_expired'));
+        await syncOrderAndWorker();
+      } else {
+        setUiError(msg);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -596,6 +628,47 @@ export default function YandexHomePage() {
       (activeOrder?.contract?.signedByWorker && activeOrder?.contract?.signedByEmployer),
   );
 
+  const sheetSummaryTitle = ratingOrder
+    ? t('yandex.rate_partner_title')
+    : isWorker && activeOffer
+      ? t('yandex.incoming_offer')
+      : activeOrder
+        ? `${t(`yandex.status_${activeOrder.status}`)} · ${t(`services.${activeOrder.serviceType}`)}`
+        : isWorker
+          ? workerStatus?.isOnline
+            ? t('yandex.worker_online')
+            : t('yandex.worker_offline')
+          : `${t(`services.${serviceType}`)} · ${formatSom(estimatedTotalPrice, i18n.language)}`;
+
+  const handleSheetPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    sheetDragRef.current = { startY: e.clientY, startSnap: sheetSnap, pointerId: e.pointerId };
+    setSheetDragY(0);
+  };
+
+  const handleSheetPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!sheetDragRef.current || sheetDragRef.current.pointerId !== e.pointerId) return;
+    const deltaY = e.clientY - sheetDragRef.current.startY;
+    setSheetDragY(Math.max(-56, Math.min(220, deltaY)));
+  };
+
+  const handleSheetPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!sheetDragRef.current || sheetDragRef.current.pointerId !== e.pointerId) return;
+    const deltaY = e.clientY - sheetDragRef.current.startY;
+    const startSnap = sheetDragRef.current.startSnap;
+    sheetDragRef.current = null;
+    setSheetDragY(0);
+
+    if (deltaY > 130) {
+      setSheetSnap('collapsed');
+    } else if (deltaY > 40) {
+      setSheetSnap(startSnap === 'expanded' ? 'half' : 'collapsed');
+    } else if (deltaY < -40) {
+      setSheetSnap(startSnap === 'collapsed' ? 'half' : 'expanded');
+    }
+  };
+
   return (
     <div className="relative w-full h-[100dvh] overflow-hidden bg-background text-foreground">
       {/* 1. Fullscreen Map */}
@@ -618,7 +691,7 @@ export default function YandexHomePage() {
       />
 
       {/* 2. Floating Top Controls (Left Hamburger Menu + Right Locate Me / Safety) */}
-      <div className="absolute top-4 left-4 right-4 z-[600] flex items-center justify-between pointer-events-none">
+      <div className="absolute top-[calc(env(safe-area-inset-top)+0.75rem)] left-4 right-4 z-[600] flex items-center justify-between pointer-events-none">
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
@@ -660,9 +733,9 @@ export default function YandexHomePage() {
         </div>
       </div>
 
-      {/* Floating Feedback Toasts */}
+      {/* Floating Feedback Toasts — positioned clearly below top bar and Assistant FAB */}
       {(uiToast || uiError || sosFeedback) && (
-        <div className="absolute top-20 left-4 right-4 z-[650] max-w-md mx-auto space-y-2 pointer-events-none">
+        <div className="absolute top-[calc(env(safe-area-inset-top)+7.75rem)] md:top-20 left-4 right-4 z-[750] max-w-md mx-auto space-y-2 pointer-events-none">
           {uiToast && (
             <div className="pointer-events-auto rounded-2xl bg-[#102833] text-white px-4 py-3 text-xs font-semibold shadow-xl flex items-center justify-between gap-2">
               <span>{uiToast}</span>
@@ -694,10 +767,88 @@ export default function YandexHomePage() {
         </div>
       )}
 
-      {/* 3. Adaptive Bottom Sheet */}
-      <div className="absolute bottom-0 left-0 right-0 z-[600] max-h-[60dvh] md:max-h-[calc(100dvh-5.5rem)] md:left-4 md:bottom-4 md:right-auto md:w-[440px] flex flex-col">
-        <div className="bg-card/98 backdrop-blur-xl border-t md:border border-border rounded-t-3xl md:rounded-3xl shadow-2xl overflow-y-auto px-4 pt-3 pb-4 md:p-5 space-y-3">
-          <div className="w-10 h-1 rounded-full bg-border mx-auto md:hidden shrink-0" />
+      {/* 3. Adaptive Swipeable & Collapsible Bottom Sheet */}
+      <div
+        style={sheetDragY !== 0 ? { transform: `translateY(${sheetDragY}px)` } : undefined}
+        className={`absolute bottom-0 left-0 right-0 z-[600] md:left-4 md:bottom-4 md:right-auto md:w-[440px] flex flex-col ${
+          sheetDragY === 0 ? 'transition-[max-height,transform] duration-200 ease-out' : ''
+        } ${
+          sheetSnap === 'collapsed'
+            ? 'max-h-[calc(6rem+env(safe-area-inset-bottom))]'
+            : sheetSnap === 'expanded'
+              ? 'max-h-[calc(100dvh-8.25rem-env(safe-area-inset-top))] md:max-h-[calc(100dvh-5.5rem)]'
+              : 'max-h-[58dvh] md:max-h-[calc(100dvh-5.5rem)]'
+        }`}
+      >
+        <div className="bg-card/98 backdrop-blur-xl border-t md:border border-border rounded-t-3xl md:rounded-3xl shadow-2xl flex flex-col min-h-0 overflow-hidden">
+          {/* Interactive Drag Handle + Collapse/Expand Controls */}
+          <div
+            onPointerDown={handleSheetPointerDown}
+            onPointerMove={handleSheetPointerMove}
+            onPointerUp={handleSheetPointerEnd}
+            onPointerCancel={handleSheetPointerEnd}
+            className={`shrink-0 select-none touch-none px-4 pt-2.5 ${
+              sheetSnap === 'collapsed'
+                ? 'pb-[max(0.85rem,env(safe-area-inset-bottom))] md:pb-3'
+                : 'pb-2 border-b border-border/50'
+            }`}
+          >
+            <div className="w-11 h-1.5 rounded-full bg-border mx-auto mb-2 cursor-grab active:cursor-grabbing" />
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setSheetSnap((prev) => (prev === 'collapsed' ? 'half' : prev))}
+                className="min-w-0 text-left flex-1"
+              >
+                <p className="text-xs font-extrabold text-foreground truncate">{sheetSummaryTitle}</p>
+              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {sheetSnap === 'collapsed' ? (
+                  <button
+                    type="button"
+                    data-testid="sheet-expand-btn"
+                    onClick={() => setSheetSnap('half')}
+                    aria-label={t('yandex.sheet_expand_aria')}
+                    className="min-h-[34px] px-3 rounded-xl bg-[#1a7c78] text-white text-xs font-extrabold inline-flex items-center gap-1 shadow-sm"
+                  >
+                    <ChevronUp className="w-4 h-4" />
+                    <span>{t('yandex.sheet_open')}</span>
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="sheet-resize-btn"
+                      onClick={() => setSheetSnap((prev) => (prev === 'expanded' ? 'half' : 'expanded'))}
+                      aria-label={sheetSnap === 'expanded' ? t('yandex.sheet_hide') : t('yandex.sheet_expand')}
+                      title={sheetSnap === 'expanded' ? t('yandex.sheet_hide') : t('yandex.sheet_expand')}
+                      className="min-h-[34px] min-w-[34px] px-2 rounded-xl border border-border bg-secondary/60 text-foreground text-xs font-bold inline-flex items-center justify-center hover:bg-secondary"
+                    >
+                      {sheetSnap === 'expanded' ? <Minimize2 className="w-3.5 h-3.5" /> : <ChevronUp className="w-4 h-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="sheet-collapse-btn"
+                      onClick={() => setSheetSnap('collapsed')}
+                      aria-label={t('yandex.sheet_collapse_aria')}
+                      className="min-h-[34px] px-2.5 rounded-xl border border-border bg-secondary/60 text-foreground text-xs font-bold inline-flex items-center gap-1 hover:bg-secondary"
+                    >
+                      <ChevronDown className="w-4 h-4" />
+                      <span>{t('yandex.sheet_hide')}</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div
+            className={
+              sheetSnap === 'collapsed'
+                ? 'hidden'
+                : 'flex-1 min-h-0 overflow-y-auto px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:p-5 space-y-3'
+            }
+          >
 
           {/* MUTUAL RATING SHEET AFTER COMPLETION */}
           {ratingOrder ? (
@@ -1646,8 +1797,8 @@ export default function YandexHomePage() {
                 />
               </div>
 
-              {/* Step 4: Sticky Primary CTA always pinned above fold */}
-              <div className="sticky -bottom-4 md:-bottom-5 -mx-4 md:-mx-5 px-4 md:px-5 pt-2.5 pb-4 md:pb-5 bg-card/98 backdrop-blur-xl border-t border-border/60 space-y-1.5">
+              {/* Step 4: Sticky Primary CTA always pinned cleanly above safe-area */}
+              <div className="sticky bottom-0 -mx-4 md:-mx-5 -mb-[max(1rem,env(safe-area-inset-bottom))] md:-mb-5 px-4 md:px-5 pt-2.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] md:pb-5 bg-card/98 backdrop-blur-xl border-t border-border/60 space-y-1.5">
                 {orderMode === 'brigada' ? (
                   <div className="flex items-center justify-between text-[11px] font-bold tabular-nums px-1">
                     <span className="text-muted-foreground">
@@ -1688,6 +1839,7 @@ export default function YandexHomePage() {
               </div>
             </div>
           )}
+          </div>
         </div>
       </div>
 

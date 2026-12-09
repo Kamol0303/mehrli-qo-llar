@@ -1,0 +1,698 @@
+================================================================================
+MEHRLI QO‘LLAR — STRATEGIK TAHLIL VA MENTOR OLDIDA HIMOYA PAKETI
+================================================================================
+Loyiha: Mehrli Qo‘llar (uz.mexrliqollar.app)
+Tahlil asosi: Platformaning real kodi (server.ts, server/, src/, ai_service/),
+ma’lumotlar bazasi (SQLite + workers-lists.json) hamda O‘zbekiston rasmiy
+manbalari (stat.uz, lex.uz).
+
+================================================================================
+1. LOYIHANING TO‘LIQ TAHLILI (KOD VA FUNKSIONAL AUDIT)
+================================================================================
+
+1.1. Loyihaning asosiy maqsadi va hal qiladigan muammosi
+Mehrli Qo‘llar — O‘zbekistonda norasmiy ko‘cha mehnat bozorini (“ayollar
+mardikor bozori”) xavfsiz, shaffof, geolokatsiyaga asoslangan va shaxsi
+tasdiqlangan (KYC) raqamli bandlik tizimiga aylantiruvchi GovTech/SocialTech
+platformasidir. Platforma ishsiz va kunlik ish izlayotgan ayollarni hamda
+tashkiliy mehnat brigadalarini yaqin atrofdagi xonadonlar va B2B tashkilotlar
+(mehmonxonalar, mehmon uylari, klinikalar, restoranlar, ofislar) bilan bog‘laydi.
+
+1.2. Foydalanuvchilar, rollar va vakolatlar (RBAC)
+Kod bazasida (server.ts, src/App.tsx, Sidebar.tsx, YandexDrawer.tsx) 4 ta rol
+amalga oshirilgan:
+
+1) Ishchi (worker):
+   - +998 telefon va parol orqali ro‘yxatdan o‘tish;
+   - 14 xonali JSHSHIR (PINFL) yoki telefon raqami orqali mahalla/tuman
+     ro‘yxatidagi tayyor profilni bir qadamda faollashtirish
+     (/api/auth/worker-lookup, /api/auth/activate-worker);
+   - Telegram OIDC (parolsiz) kirish va 4 xonali bank uslubidagi PIN-kod;
+   - Pasport/ID va jonli selfi yuklab KYC verifikatsiyasidan o‘tish;
+   - Xaritada onlayn/oflayn holatini boshqarish, xizmat radiusini tanlash;
+   - Muddati avtomatik kuyib ketmaydigan buyurtma takliflarini
+     (offer_timeout_sec = 0) qabul qilish yoki jarimasiz rad etish;
+   - Buyurtma hayot siklini boshqarish (yolda -> yetib_keldi -> jarayonda ->
+     yakunlandi), daromadlarni kuzatish (/worker/earnings), o‘zaro 5 yulduzli
+     baholash, ishonchli shaxslarni biriktirish va bir bosishda SOS tugmasi.
+
+2) Buyurtmachi (employer — Xonadon yoki B2B tashkilot):
+   - Xaritada (YandexHomePage.tsx) 3–4 bosqichda buyurtma berish;
+   - 6 ta asosiy xizmat turi:
+     * Bola parvarishi (childcare): 50k / 90k / 150k so‘m
+     * Uy tozalash (house_cleaning): 50k / 100k / 170k so‘m
+     * Mehmonxona tozalash (hotel_cleaning): 55k / 115k / 190k so‘m
+     * Chilla parvarishi (postpartum_care): 60k / 120k / 200k so‘m
+     * Keksalar parvarishi (elder_care): 50k / 110k / 180k so‘m
+     * Boshqa uy xizmatlari (other): 50k / 90k / 150k so‘m (kamida 3 belgili
+       yozma tavsif majburiy — server/orderValidation.ts)
+   - 3 ta vaqt rejimi: soatlik (hourly), yarim kun (half_day), to‘liq kun (full_day);
+   - Minimal narx himoyasi: 50 000 so‘m (MIN_ORDER_RATE_SOM = 50_000);
+   - Yakka ishchi (single) yoki Brigada (brigade, 2–100 kishi, standart
+     15–20+ kishi) rejimi;
+   - B2B tashkilot yillik obunasi (/organization/subscription, bazada standart
+     15 000 000 so‘m, biznes modelda 15–20 mln so‘m/yil).
+
+3) Admin (admin) va Super Admin (super_admin):
+   - Mobil ilovada (Capacitor) qat’iy bloklangan, faqat veb-brauzerda
+     (/super-admin-login) ochiladigan 16 bo‘limli operatsion markaz:
+     1. Jonli operatsion xarita va KPI paneli (Dashboard.tsx)
+     2. Buyurtmalar va qo‘lda taqsimlash (OrdersPage.tsx)
+     3. Ishchilar reyestri, MFY kesimidagi “Sverka” solishtiruv jadvali va
+        formula-in’eksiyadan himoyalangan Excel (.xlsx) eksport (WorkersPage.tsx)
+     4. Brigadalar CRUD boshqaruvi (BrigadesPage.tsx)
+     5. Buyurtmachilar boshqaruvi (EmployersPage.tsx)
+     6. KYC tekshiruv navbati (VerificationManagement.tsx)
+     7. Shartnomalar (ContractsPage.tsx)
+     8. Nizolar (Disputes.tsx)
+     9. SOS favqulodda hodisalar monitori (SosPage.tsx)
+     10. Tarif matritsasi va narx o‘zgarish auditi (TariffsPage.tsx)
+     11. Geo-qidiruv vaznlari va radius sozlamalari (MatchingPage.tsx)
+     12. B2B tashkilot obunalari (OrganizationsPage.tsx)
+     13. Analitika va prognoz grafiklari (Analytics.tsx)
+     14. AI/ML Boshqaruv Markazi (AiHubPage.tsx)
+     15. Admin foydalanuvchilar va Xavfsizlik/koordinata auditi (AdminUsers.tsx, LogsPage.tsx)
+     16. Global sozlamalar va tizim holati (SettingsPage.tsx, System.tsx)
+
+1.3. To‘liq foydalanuvchi oqimi (End-to-End Workflow)
+1) Milliy portalga kirish (/): O‘zbekistonning 14 hududini qamrab olgan
+   GeoJSON xaritasi va tariflar ko‘rinadi; ro‘yxatdan o‘tmagan tashrifchi
+   /auth sahifasiga yo‘naltiriladi.
+2) Identifikatsiya va KYC: Telefon/JSHSHIR/Telegram orqali kiriladi; ishchi
+   pasport va selfisini yuklaydi, Super Admin (Tesseract OCR yordamida) tasdiqlaydi.
+3) Qidiruv va Taqsimlash: SQLite geo-kataklar (lat_bucket, lng_bucket) bo‘yicha
+   5 -> 10 -> 15+ km radiusda ishchilar qidiriladi, masofa (40%), reyting (25%),
+   qabul foizi (15%) va xizmat mosligi (20%) (yoki XGBoost) bo‘yicha saralanadi
+   va SSE (/api/realtime/stream) orqali taklif yuboriladi.
+4) Atomik qabul va Maxfiylik: Bir vaqtda ikki ishchi bossa, birinchisi 200 OK,
+   ikkinchisi 409 Conflict oladi. Qabul qilingunga qadar koordinata ~250 metrga
+   deterministik siljitiladi (obfuscatePreAcceptCoords).
+5) Bajarish va Xavfsizlik: Jonli lokatsiya faqat faol ishda va TTL bilan
+   saqlanadi, tugashi bilan o‘chiriladi. Har qanday paytda SOS tugmasi ishlaydi.
+   Yakunda o‘zaro 5 yulduzli baho beriladi.
+
+1.4. Texnologik arxitektura
+- Frontend: React 19, TypeScript, Vite 6, React Router 7, Tailwind CSS v4,
+  Leaflet 1.9 (OpenStreetMap), i18next, Recharts 3, jsPDF, Capacitor 8 (Android
+  uz.mexrliqollar.app va iOS).
+- Backend: Node.js 22+, Express 4 (server.ts), o‘rnatilgan node:sqlite (WAL
+  rejimi, data/mehrli_qollar.db, 6 ta migratsiya), SSE, ExcelJS, bcryptjs, JWT.
+- AI/ML qatlami (2 qismli):
+  * Bulutli: @google/genai (server/geminiAssistant.ts) — jonli SQLite
+    statistikasiga tayangan 24/7 ko‘p tilli AI yordamchi.
+  * Lokal Python FastAPI (127.0.0.1:8001, X-AI-Internal-Token bilan himoyalangan):
+    1) XGBoost (ishchi-buyurtma moslashtirish),
+    2) Meta Prophet + PyTorch LSTM (talab prognozi),
+    3) Tesseract OCR (uzb+rus+eng pasport/sertifikat o‘qish),
+    4) IsolationForest + XGBoost (SOS va xavf auditi),
+    5) Local LLaMA (llama-cpp-python, oflayn zaxira).
+- Testlar: tests/ papkasida 14 ta avtomatik test to‘plami va statsCounts.spec.ts
+  (jumladan 5,200+ onlayn ishchi bo‘yicha geo-qidiruv yuklama testi).
+
+1.5. Haqiqiy holat: Ishlayotgan qismlar vs Hali ishlab chiqilishi keraklari
+
+TAYYOR VA ISHLAYOTGAN IMKONIYATLAR:
+- To‘liq veb-platforma + Android/iOS Capacitor bazasi;
+- +998 / JSHSHIR / Telegram / 4-xonali PIN autentifikatsiyasi;
+- Pre-seeded ro‘yxat (workers-lists.json: 177 kontakt + 288 Toyloq/Samarqand
+  ayollari yozuvi va 467 kishilik 50 ta MFY sverkasi);
+- 6 xizmat x 3 tarif, 50 000 so‘m minimal narx himoyasi, other uchun majburiy izoh;
+- Yakka va 2–100 kishilik brigada buyurtmasi, atomik 200/409 qabul;
+- ~250 m koordinata xiralashtirish, SOS + ishonchli shaxslar, SSE jonli oqim;
+- 16 modulli Super Admin, Excel .xlsx eksport, Gemini AI yordamchi va 14 ta test.
+
+HALI YAKUNLANMAGAN / TASHQI BOG‘LIQLIGI BOR QISMLAR:
+1) Onlayn to‘lov (Click / Payme): Hozircha faqat naqd (cash) ishlaydi, karta
+   orqali to‘lov (card_soon) "tez kunda" maqomida (PaymentMethodsPage.tsx).
+2) Python AI/ML muhiti: ai_service/ kodi tayyor, biroq ishlashi uchun serverda
+   .venv, tesseract-ocr paketlari va GGUF model fayli o‘rnatilishi shart.
+3) Hududiy presetlar: Bosh xarita 14 hududni ko‘rsatsa-da, tuman/shahar
+   koordinatalari (SAMARQAND_DISTRICTS) hozircha Samarqand viloyati uchun
+   kiritilgan; qolgan 13 hudud ma’lumotlari to‘ldirilishi kerak.
+4) Til va ma’lumot sinxronizatsiyasi: i18n.ts da 4 til (uz, uz_cyrl, ru, en) va
+   uz.json da eksperimental harflar (ş, ö, ğ, ç) mavjud, biroq bosh sahifa
+   menyusida uz_cyrl tanlovi yo‘q; shuningdek workers-lists.json dagi yangi
+   isEmployedSecured maydoni db.ts dagi bir martalik workers_lists_v7_done flagi
+   bilan qayta sinxronizatsiyaga va WorkersPage.tsx da alohida filtrga muhtoj.
+5) Jonli tijoriy traksiya: Real to‘lovchi B2B obunachilar va kunlik organik
+   buyurtmalar tarixi hali shakllanmagan (tayyor mahsulot / pre-pilot bosqichi).
+
+================================================================================
+2. LOYIHANING ASL MOHIYATI VA ASOSIY QIYMATI
+================================================================================
+
+Mehrli Qo‘llar — shunchaki “uy tozalash ilovasi” yoki “ish e’lonlari sayti” emas.
+Loyihaning asl mohiyati — mahalla darajasidagi ijtimoiy himoya ro‘yxatlarini
+(xususan, “Ayollar daftari” va ishsiz xotin-qizlar bazasini) to‘g‘ridan-to‘g‘ri
+real mahalliy mehnat bozori (xonadonlar va B2B korxonalar) bilan xavfsiz,
+boshqariladigan va o‘lchanadigan shaklda bog‘lovchi raqamli infratuzilmadir.
+
+Oddiy e’lon sayti telefon raqamini beradi va tomonlarni nazoratsiz qoldiradi.
+Mehrli Qo‘llar esa ayollarni JSHSHIR orqali to‘siqsiz tizimga kiritadi, KYC
+bilan ishonch yaratadi, uyi yaqinida adolatli tarifda yakka yoki brigada ishiga
+chiqaradi, SOS orqali himoyalaydi hamda hokimlik va mas’ullar uchun shaffof
+“Sverka” va Excel hisobotdorligini ta’minlaydi.
+
+================================================================================
+3. O‘ZBEKISTON UCHUN DOLZARBLIGI (INSTITUTSIONAL VA HUQUQIY KONTEKST)
+================================================================================
+
+A. Rasmiy mehnat bozori ma’lumotlari (stat.uz, 2024–2025)
+- 2025-yil yakuni bo‘yicha O‘zbekistonda umumiy ishsizlik darajasi 4,8% ga
+  tushgan bo‘lsa-da, ayollar orasidagi ishsizlik 6,5% ni tashkil etmoqda
+  (erkaklar orasida — 3,4%).
+- 2025-yil III chorak yakuni bo‘yicha ~14,81 mln band aholidan ~4,38 mln nafari
+  norasmiy sektorda faoliyat yuritmoqda.
+Ayniqsa hududlarda ko‘plab ayollar uzoqqa qatnay olmasligi yoki kichik
+farzandlari sababli norasmiy kunlik ish (“mardikor bozori”)ga tayanib qolgan.
+
+B. Institutsional va tashkiliy ekotizim (loyihaga bevosita daxldor organlar)
+1) Mahalliy ijro hokimiyati va “Mahalla yettiligi” (PF-209, PQ-402, VMQ-292):
+   Har bir mahalladagi xotin-qizlar faoli va hokim yordamchisi ishsiz ayollarni
+   ro‘yxatga oladi (“Ayollar daftari” — VMQ-145-son qaror). Bugun bu
+   ma’lumotlar ko‘pincha Excel jadvallarda qolib ketadi; Mehrli Qo‘llar esa
+   ularni jonli buyurtma bozoriga ulaydi.
+2) Tasdiqlangan hamkorlik (README.md):
+   Hozirda platforma Toyloq tumani hokimligi va unga hamkor tashkilotlar bilan
+   tuman darajasida hamkorlik qilmoqda (50 ta MFY bo‘yicha 467 kishilik sverka
+   va 288 ayollar ro‘yxati kod bazasiga kiritilgan). Boshqa viloyat yoki
+   vazirliklar bilan hozircha rasmiy shartnoma mavjud emas.
+3) Kambag‘allikni qisqartirish va bandlik vazirligi (O‘RQ-642) hamda Oila va
+   xotin-qizlar qo‘mitasi:
+   Keyingi bosqichda “Ishga marhamat” monomarkazlari bitiruvchilarini
+   sertifikatlangan mutaxassis sifatida platformaga ulash imkoniyati mavjud.
+4) Xususiy va B2B sektor:
+   Samarqand kabi turizm va xizmat markazlaridagi mehmonxonalar, mehmon uylari,
+   klinikalar va restoranlar doimiy ravishda kunlik hamda brigada kadrlariga muhtoj.
+
+================================================================================
+4. MUAMMO VA YECHIMNING STRATEGIK ASOSLANISHI
+================================================================================
+
+1. Norasmiy yollash va xavf -> KYC (pasport + selfi + OCR), 250 m pre-accept
+   maxfiylik, 1 bosishda SOS + ishonchli shaxslar, Super Admin jonli monitori.
+2. Raqamli savodxonlik to‘sig‘i -> Pre-seeded MFY/JSHSHIR aktivatsiyasi (30
+   soniyada parol qo‘yish) va brigada rahbari orqali jamoaviy boshqaruv.
+3. Yakka chiqish qo‘rquvi va yirik obyektlar -> 15–20+ (2–100) kishilik
+   Brigada rejimi.
+4. Narx dempingi va aldanish -> 50 000 so‘mlik qat’iy minimal tarif chegarasi,
+   3 xil davomiylik matritsasi, "other" xizmati uchun majburiy yozma topshiriq.
+
+================================================================================
+5. ENG KUCHLI USTUNLIKLAR
+================================================================================
+
+- Unique Value Proposition (UVP): O‘zbekistondagi ishsiz va norasmiy sektordagi
+  ayollarni mahalla/JSHSHIR ro‘yxatidan to‘g‘ridan-to‘g‘ri KYC-tasdiqlangan,
+  SOS-himoyalangan va adolatli tarifli mahalliy ish o‘rinlariga — xonadonlar va
+  B2B korxonalarga 3–4 bosqichda bog‘lovchi yagona xavfsiz platforma.
+- Unique Selling Proposition (USP):
+  1) Pre-seeded JSHSHIR/MFY onboarding;
+  2) Yakka ishchi + 15–100 kishilik Brigada gibrid modeli;
+  3) Muddati avtomatik tugamaydigan takliflar (offer_timeout_sec = 0) — ishchiga
+     jarima va psixologik bosim yo‘q.
+- Core Differentiation: Oddiy e’lon taxtalari (OLX/Telegram) faqat telefon
+  ulashadi; Mehrli Qo‘llar esa to‘liq sikl — KYC, geo-saralash, minimal tarif
+  himoyasi, SOS va hokimlik uchun MFY “Sverka”/Excel nazoratini beradi.
+- Competitive Advantage: Mahalla/hokimlik kanali orqali nolga yaqin ishchi jalb
+  etish xarajati (CAC) hamda to‘plangan ma’lumotlar asosida XGBoost va
+  Prophet/LSTM modellarini o‘qitish.
+- Scalability: Geo-kataklar (lat_bucket/lng_bucket) 5,200+ onlayn ishchi
+  yuklama testidan o‘tgan; milliy xarita 14 hududni qo‘llab-quvvatlaydi.
+
+================================================================================
+6. RAQOBAT VA BOZOR TAHLILI
+================================================================================
+
+6.1. Taqqoslash
+- Telegram guruhlar / Ko‘cha bozori: KYC yo‘q, SOS yo‘q, narx polini himoyalash
+  yo‘q, MFY hisoboti yo‘q.
+- OLX.uz: Faqat kontakt e’lonlari; tezkor geobuyurtma, brigada va xavfsizlik
+  nazorati yo‘q.
+- Ish.mehnat.uz: Asosan doimiy rasmiy shtat vakansiyalari; soatlik/kunlik uy
+  xizmatlari va 15 kishilik brigada chaqiruvi uchun mo‘ljallanmagan.
+- Mehrli Qo‘llar: Tezkor xarita buyurtmasi + Brigada + KYC/OCR + SOS +
+  250 m maxfiylik + MFY Sverka/Excel.
+
+6.2. TAM / SAM / SOM modeli (Taxminiy analitik model — kafolatlangan fakt emas)
+- TAM (O‘zbekiston): Ayollar ishsizligi 6,5%, norasmiy bandlik ~4,38 mln kishi
+  (stat.uz, 2025) hamda respublikadagi o‘n minglab mehmonxona, klinika,
+  restoran va xizmat korxonalari B2B bozori.
+- SAM (Samarqand pilot farazi — README.md): ~80 000 ishsiz fuqaro (shundan
+  ~60 000 nafari ayollar) va xizmat/turizm sohasidagi B2B korxonalar.
+- SOM (1-yillik Samarqand pilot prognozi — README.md farazi): Samarqand
+  maqsadli pulining 5–10% (3 000–6 000 ayol) va ~270 ta B2B obuna shartnomasi
+  (taxminiy ~4,7 mlrd so‘m yillik aylanma prognozi). Pilot savdoda sinovdan
+  o‘tkazilishi kerak.
+
+================================================================================
+7. IQTISODIY VA IJTIMOIY SAMARADORLIK
+================================================================================
+
+- Monetizatsiya: Ishchi ayollar va xonadonlar uchun 100% bepul; asosiy daromad —
+  B2B tashkilotlar (mehmonxona, klinika, restoran, ofis) uchun yillik obuna
+  (15–20 mln so‘m/yil; bazada standart 15 mln so‘m).
+- Taxminiy Unit Economics (model):
+  * B2B LTV (2 yillik hamkorlik farazi): ~30 000 000 so‘m.
+  * B2B CAC (to‘g‘ridan-to‘g‘ri savdo xarajati): ~1,5–3 mln so‘m -> LTV/CAC ~10x–20x.
+  * Ishchi jalb qilish CAC: MFY/JSHSHIR bazasi hisobiga minimal.
+  * Operatsion o‘zini oqlash: Bitta hududda 10–15 ta B2B yillik obuna asosiy
+    server va operatsion xarajatlarni qoplashga yaqinlashtiradi (pilotda tekshiriladi).
+- Ijtimoiy qiymat: Norasmiy ko‘cha bozoridan xavfsiz va shaffof ishga o‘tish,
+  uy yaqinida moslashuvchan smenalar, rasmiy mehnat reytingi va daromad o‘sishi.
+
+================================================================================
+8. HUQUQIY, TASHKILIY VA AXBOROT XAVFSIZLIGI
+================================================================================
+
+1) O‘RQ-547 (“Shaxsga doir ma’lumotlar to‘g‘risida”, 02.07.2019, lex.uz):
+   - Texnik tayyorgarlik: KYC fayllar yopiq private route va magic-byte tekshiruvi
+     bilan saqlanadi; koordinatalar ~250 m siljitiladi.
+   - Zarur qadam: Serverni O‘zbekiston Respublikasi hududidagi data-markazga
+     ko‘chirish (lokalizatsiya talabi), foydalanuvchi roziligi matnini
+     kuchaytirish va bazani davlat reyestrida ro‘yxatdan o‘tkazish.
+2) O‘RQ-764 (“Kiberxavfsizlik to‘g‘risida”, 15.04.2022, lex.uz):
+   - bcryptjs, HttpOnly JWT, mobil ilovada admin panelining bloklanishi, CSRF
+     himoyasi, CWE-1236 Excel formula himoyasi, admin_audit_jurnali mavjud.
+3) O‘RQ-642 (“Aholi bandligi to‘g‘risida”) va VMQ-145 (“Ayollar daftari”):
+   - Kelgusida OneID / MyID va o‘zini o‘zi band qilish tizimlari bilan rasmiy
+     integratsiya yo‘lga qo‘yilishi lozim.
+
+================================================================================
+9. AMALIY JORIY ETISH STRATEGIYASI (5 BOSQICHLI YO‘L XARITASI)
+================================================================================
+
+1-bosqich (Mahsulotni yakunlash, 1–2 oy):
+- Click / Payme ulash; O‘zbekistondagi serverga ko‘chirish; workers-lists.json
+  bandlik holati (isEmployedSecured) va til imlosini birxillashtirish.
+- Maqsad KPI: 0 kritik xato, onlayn to‘lov > 98%.
+
+2-bosqich (Toyloq & Samarqand Pilot, 3–4 oy):
+- Toyloq tumani MFYlarida (Tepaqishloq, O‘rtaqishloq, Zarafshon va b.) jonli
+  ishga tushirish; 15–30 ta mehmonxona/klinikaga B2B pilot taklifi.
+- Maqsad KPI: 100+ KYC faol ayol, 10–15 ta to‘lovchi B2B obuna, buyurtma
+  yopilish vaqti < 30 daqiqa.
+
+3-bosqich (Takomillashtirish, 5–6 oy):
+- Pilot fikrlar asosida brigada to‘lov taqsimotini soddalashtirish, real
+  tranzaksiyalar asosida XGBoost modelini qayta o‘qitish.
+- Maqsad KPI: Buyurtmachi qaytish foizi (Retention) > 40%.
+
+4-bosqich (Hududiy kengayish, 7–12 oy):
+- Samarqandning barcha 14 tuman va 4 shahrini yopish, Toshkent va qo‘shni
+  viloyatlar (Jizzax, Navoiy, Buxoro) tuman presetlarini qo‘shish.
+- Maqsad KPI: 1 500–3 000+ tasdiqlangan ishchi, 100–270 B2B hamkor (prognoz).
+
+5-bosqich (Respublika miqyosi, 12–24+ oy):
+- Barcha 14 hududni qamrab olish; OneID/MyID va Bandlik vazirligi / “Ishga
+  marhamat” markazlari bilan rasmiy API integratsiyasi tashabbusi.
+
+================================================================================
+10. TAYYOR PITCH NUTQLARI (1, 3, 5 VA 7–10 DAQIQALIK)
+================================================================================
+
+--- 1 DAQIQALIK PITCH ---
+Assalomu alaykum! Men Kamolbek Omonov, Mehrli Qo‘llar asoschisi va rahbariman.
+
+O‘zbekistonda ayollar orasidagi ishsizlik rasmiy statistikada 6,5% atrofida,
+minglab ayollar esa hali ham ko‘chadagi norasmiy “mardikor bozorlari”da —
+shaxsni tasdiqlashsiz, adolatsiz narx va xavfsizlik kafolatisiz kunlik ish
+izlayapti. Boshqa tomondan, mahallalarda “Ayollar daftari” ro‘yxatlari qog‘oz va
+Excelda qolib ketmoqda, mehmonxona va xonadonlar esa ishonchli ishchini tez
+topolmayapti.
+
+Mehrli Qo‘llar — mahalla va JSHSHIR ro‘yxatlarini jonli mehnat bozori bilan
+bog‘laydigan xavfsiz, xarita-asosli platforma. Ayol 14 xonali JSHSHIRi orqali
+30 soniyada profilini faollashtiradi, pasport va selfi bilan KYC dan o‘tadi
+hamda uyi yaqinidan yakka yoki 15–20 kishilik brigada bo‘lib adolatli tarifda
+(>= 50 000 so‘m) buyurtma oladi.
+
+Bizda ishchilar va oilalar uchun platforma bepul; daromad mehmonxona, klinika
+va korxonalarning yillik B2B obunasidan shakllanadi. Hozir to‘liq mahsulot
+tayyor va Toyloq tumani hokimligi bilan hamkorlik asosida 288 nafar ayol va
+177 ta kontakt bazasi integratsiya qilingan. Bugun menga aynan B2B pilot
+savdosini yo‘lga qo‘yish va respublika bo‘ylab kengayish strategiyasida sizning
+mentorlik tajribangiz kerak.
+
+--- 3 DAQIQALIK PITCH ---
+Assalomu alaykum! Har kuni Samarqand va O‘zbekistonning ko‘plab hududlarida
+o‘nlab ayollar erta tongdan ko‘chadagi norasmiy mardikor bozorlarida ish kutib
+turishadi. Statistika agentligi ma’lumotiga ko‘ra, mamlakatimizda ayollar
+ishsizligi erkaklarnikidan qariyb ikki barobar yuqori — 6,5%, norasmiy sektorda
+esa 4 milliondan ortiq fuqaro mehnat qiladi. Bu ayollar ko‘pincha uyidan
+uzoqqa keta olmaydi, norasmiy yollashda esa ikki tomonlama muammo bor: ayol
+notanish manzilda xavfsizlikdan qo‘rqadi, xonadon yoki mehmonxona esa shaxsi
+tasdiqlanmagan odamni ishga olishga ikkilanadi.
+
+Bugungi yechimlar nega yetarli emas? Telegram guruhlar va e’lon saytlari
+xavfsizlik ham, sifat kafolatini ham bermaydi. Davlatning “Ayollar daftari”
+tizimi esa ko‘proq muammoni ro‘yxatga oladi, lekin har kunlik moslashuvchan
+buyurtma bozoriga to‘g‘ridan-to‘g‘ri bog‘lanmagan.
+
+Shu bo‘shliqni yopish uchun biz Mehrli Qo‘llar’ni yaratdik. Biz shunchaki
+e’lonlar platformasi qilmadik — mahalla tizimi bilan bozor talabini
+bog‘laydigan amaliy mexanizm qurdik. Tizim qanday ishlaydi?
+Birinchidan, hokimlik va mahalladan olingan ro‘yxatdagi ayol qiyin anketalar
+to‘ldirib o‘tirmaydi: telefon raqami yoki JSHSHIRini kiritib bir qadamda hisob
+ochadi, so‘ng pasport va jonli selfi bilan KYC tekshiruvidan o‘tadi.
+Ikkinchidan, buyurtmachi xaritada 3 ta bosqichda 6 ta yo‘nalishdan birini
+tanlaydi: bola parvarishi, uy yoki mehmonxona tozalash, chilla parvarishi,
+keksalar parvarishi va boshqa xizmatlar. Eng muhim yangiligimiz — Brigada
+rejimi: B2B korxona bir klikda 15–20 kishilik tajribali ayollar brigadasini ham
+chaqira oladi.
+Uchinchidan, xavfsizlik va halollik: tizim 50 000 so‘mlik minimal narx polini
+nazorat qiladi; buyurtma qabul qilinguncha ishchining koordinatasi xaritada
+~250 metrga xiralashtiriladi; har bir buyurtmada esa bir bosishda SOS va
+ishonchli shaxslarni ogohlantirish ishlaydi.
+
+Loyihaning biznes modeli ijtimoiy jihatdan inklyuziv: ayollar va oddiy oilalar
+uchun platforma mutlaqo bepul, daromad esa mehmonxona, klinika va ofislarning
+yillik B2B obunasidan (15–20 mln so‘m) keladi. Hozir texnik mahsulot —
+veb-portal, Android/iOS ilova bazasi, 16 modulli Super Admin, Excel hisobot
+tizimi va AI/ML modullari to‘liq yozilgan. Toyloq tumani hokimligi bilan
+hamkorlikda tumanning 50 ta mahallasidan olingan ma’lumotlar tizimga
+kiritildi. Endigi maqsadimiz — ilk B2B to‘lovchi mijozlarni yopish va Toyloq
+pilotini butun Samarqand hamda respublikaning 14 hududiga yoyishdir.
+
+--- 5 DAQIQALIK PROFESSIONAL PITCH ---
+Assalomu alaykum, hurmatli mentor! Men Kamolbek Omonov — Mehrli Qo‘llar loyihasi
+asoschisiman. Bugun sizga shunchaki ijtimoiy g‘oya emas, balki davlat
+boshqaruvi ehtiyoji va xususiy sektor talabini birlashtiradigan tayyor
+texnologik platformani taqdim etmoqchiman.
+
+Muammodan boshlaylik. O‘zbekistonda rasmiy statistikaga ko‘ra umumiy ishsizlik
+4,8% ga tushgan bo‘lsa-da, ayollar orasida bu ko‘rsatkich 6,5% darajasida
+qolmoqda. Lekin raqamlardan ko‘ra real manzara muhimroq: Toyloq tumanidagi
+bitta mahallaning o‘zida o‘tkazilgan o‘rganishlarda ko‘rdikki, o‘nlab ayollar
+erining vafoti, ajrim yoki kichik farzandlari sababli doimiy zavodga qatnay
+olmaydi — ular kunlik uy tozalash, parvarish yoki mavsumiy ishga chiqishga
+majbur. Bugun ular buni norasmiy ko‘cha mardikor bozorlarida hech qanday
+himoyasiz amalga oshiryapti.
+
+Mavjud yechimlar nega ishlamayapti? Telegram guruhlarda buyurtmachining kimligi
+noma’lum, narx dempingi avj olgan. Davlat idoralarida esa “Ayollar daftari” va
+“mahalla yettiligi” ro‘yxatlari mavjud bo‘lsa-da, ular ko‘pincha Excel
+jadvallar va qog‘oz hisobotlar darajasida qolmoqda — ro‘yxatdagi ayolga har
+kuni jonli buyurtma tushirib beradigan raqamli bozor yo‘q.
+
+Biz Mehrli Qo‘llar orqali ikki dunyoni — institutsional ro‘yxat va tijoriy
+tezkor buyurtma bozorini birlashtirdik. Platformaning ishlash mexanizmi:
+1. To‘siqsiz kirish va KYC: Mahalla yoki hokimlik ro‘yxatidagi ayol JSHSHIR
+   yoki telefon orqali bir bosqichda tizimga kiradi. Pasport va selfi
+   yuklanganda Tesseract OCR moduli ma’lumotlarni o‘qib solishtiradi va Super
+   Admin tasdiqlaydi.
+2. Xarita-asosli tezkor yollash va Brigada modeli: Xonadon yoki B2B tashkilot
+   xaritada 6 ta toifadan birini tanlaydi. Agar mehmonxona yoki yirik obyektga
+   ko‘p ishchi kerak bo‘lsa, “Brigada” rejimi orqali brigada rahbari
+   boshchiligidagi 15–20 nafardan iborat jamoani chaqiradi. Bu ayollar uchun
+   jamoaviy xavfsizlik, biznes uchun esa bir shartnoma bilan tayyor kadr demakdir.
+3. Maxfiylik va Xavfsizlik: Buyurtma qabul qilinmaguncha ishchining joylashuvi
+   xaritada ~250 metrga xiralashtiriladi; loglardan xom koordinatalar
+   o‘chiriladi; har bir faol ishda SOS tugmasi ham ishonchli shaxslarni, ham
+   operatsion markazni darhol ogohlantiradi.
+4. Institutsional boshqaruv: Web-only Super Admin paneli 16 ta moduldan iborat
+   bo‘lib, tuman hokimligi va hamkor tashkilotlar uchun MFY kesimida “Sverka”,
+   bandligi ta’minlangan va yordamga muhtoj ayollar nazorati hamda Excel
+   eksportini beradi.
+
+Biznes modelimiz oddiy va barqaror: ishchi ayollar va oilalar uchun xizmat
+bepul. Daromad — muntazam kadrga muhtoj B2B tashkilotlar (mehmonxonalar,
+klinikalar, restoranlar) uchun yillik obunadan (15–20 mln so‘m) shakllanadi.
+
+Texnik jamoamizda 4 kishi bor, ulardan 3 nafari Milliy AI Hakaton sovrindorlari.
+Hozir veb-portal, Android/iOS Capacitor ilovasi, SQLite geo-indekslash
+(5 200+ ishchiga yuklama testidan o‘tgan) va Gemini + Python AI/ML qatlami kod
+darajasida tayyor. Toyloq tumani hokimligi bilan hamkorlikda tumanning 50 ta
+mahallasidan olingan 288 nafar ayol va 177 ta kontakt bazaga yuklandi.
+
+Oldimizdagi asosiy vazifa — texnologiyani real bozor traksiyasiga aylantirish:
+Samarqand va Toyloqdagi dastlabki 15–20 ta B2B mijozni yopish, Click/Payme
+to‘lovlarini ulash va natijani ko‘rsatib boshqa viloyatlarga chiqish. Sizdan
+aynan B2B savdo pozitsiyalash, unit-iqtisodiyotni tekshirish va pilotni
+kengaytirish bo‘yicha aniq strategik yo‘nalish so‘rayman. Rahmat!
+
+--- 7–10 DAQIQALIK KENGAYTIRILGAN PITCH ---
+Assalomu alaykum! Bugun men sizga Mehrli Qo‘llar loyihasini — O‘zbekiston bo‘ylab
+xotin-qizlar bandligini norasmiy ko‘cha bozoridan shaffof, xavfsiz va
+ma’lumotlarga asoslangan raqamli tizimga o‘tkazuvchi platformani chuqurroq
+tahlil bilan taqdim etmoqchiman.
+
+1. Muammo va uning haqiqiy ko‘lami:
+O‘zbekistonda 2025-yilgi rasmiy mehnat statistikasida ayollar ishsizligi 6,5%
+ni tashkil etmoqda va 4,38 milliondan ziyod fuqaro norasmiy sektorda
+ishlamoqda. Biz bu raqamlarni shunchaki hisobotlardan emas, bevosita Samarqand
+viloyati Toyloq tumani mahallalarida o‘tkazilgan jonli o‘rganishlardan ko‘rdik.
+Masalan, Tepaqishloq, O‘rtaqishloq va Zarafshon mahallalarida bo‘lganimizda,
+ko‘plab ayollar oilaviy sharoiti, yosh bolalari yoki sog‘lig‘i tufayli doimiy
+zavod grafigida ishlay olmasligi, shuning uchun kunlik uy tozalash, parvarish
+yoki dala ishlariga muhtoj ekani ma’lum bo‘ldi. Bugungi kunda ular bu ishni
+norasmiy “ayollar mardikor bozori” yoki Telegram guruhlar orqali topadi.
+Natijada: ishchi himoyasiz va adolatsiz narx xavfida, buyurtmachi esa uyiga
+yoki mehmonxonasiga shaxsi tekshirilmagan insonni kiritishdan qo‘rqadi;
+mahalliy hokimlik esa qog‘oz jadvallar bilan haqiqiy bandlikni real vaqtda
+kuzatolmaydi.
+
+2. Yechim va tizim arxitekturasi:
+Bizning yondashuvimiz — texnologiyani shunchaki joriy etish emas, mavjud
+mahalla ekotizimidan real iqtisodiy natija olish. Platforma 3 ta bo‘g‘inni
+birlashtiradi:
+- Birinchi bo‘g‘in — Shaffof kirish va Verifikatsiya: Ayollar +998 telefon,
+  Telegram yoki mahalla ro‘yxati bo‘yicha 14 xonali JSHSHIR orqali bir qadamda
+  ro‘yxatga kiradi. Pasport va selfi yuklanganda Tesseract OCR moduli hujjat
+  matnini o‘qib shaklni tekshiradi va Super Admin KYC ni tasdiqlaydi.
+- Ikkinchi bo‘g‘in — Tezkor geo-moslashtirish va Brigada mexanizmi: Xarita
+  orqali 6 ta asosiy xizmat (bola parvarishi, uy tozalash, mehmonxona tozalash,
+  chilla parvarishi, keksalar parvarishi, maxsus yozma tavsifli boshqa uy
+  xizmatlari) va 3 ta vaqt oralig‘i bo‘yicha buyurtma beriladi. Minimal tarif —
+  50 000 so‘m etib dasturiy cheklangan. B2B mijozlar va yirik xonadonlar uchun
+  biz 15–20 kishilik brigada modelini qurdik: brigada boshlig‘i buyurtmani
+  qabul qiladi va jamoani boshqaradi. Geo-indekslash 5 -> 10 -> 15+ km
+  radiusda ishlaydi va 5,200+ onlayn ishchi bo‘yicha yuklama testidan o‘tgan.
+- Uchinchi bo‘g‘in — Xavfsizlik, Maxfiylik va AI tahlili: Buyurtma qabul
+  qilinmaguncha ishchi koordinatasi ~250 metrga siljitiladi, ish tugashi bilan
+  jonli kuzatuv o‘chiriladi, SOS tugmasi darhol ishonchli shaxslar va admin
+  markaziga signal uzatadi. Foydalanuvchilar uchun Gemini API ga ulangan 24/7
+  ko‘p tilli AI yordamchi va boshqaruv markazi uchun Python mikroservisida
+  XGBoost moslashtirish, Prophet+LSTM talab prognozi hamda IsolationForest xavf
+  tahlili arxitekturasi qurilgan.
+
+3. Boshqaruv va O‘zbekiston uchun qiymati:
+Super Admin portali (mobil ilovada bloklangan, faqat vebda ochiladi) 16 ta
+modulga ega. Unda tuman hokimligi va mas’ullar 50 ta MFY bo‘yicha “Sverka”
+jadvalini, kim bandligi ta’minlangani va kim yordamga muhtojligini real vaqtda
+ko‘radi hamda xavfsiz Excel (.xlsx) hisobotini yuklab oladi.
+
+4. Biznes modeli va Raqobat ustunligi:
+Ishchi va oilalar uchun platforma bepul — chunki hududlarda ayollardan oldindan
+komissiya olish o‘sishni to‘xtatadi. Daromad manbai — muntazam kadrga muhtoj
+B2B tashkilotlar (mehmonxonalar, klinikalar, restoranlar, ofislar) uchun yillik
+obuna (15–20 mln so‘m/yil). Raqobatdagi asosiy ustunligimiz — mahalla va
+hokimlik bazasi hisobiga ta’minot tomonini arzon jalb qilish hamda yakka +
+brigada + SOS himoyasini bitta ekotizimga jamlaganimizdir.
+
+5. Hozirgi bosqich, zaif tomonlarimiz va rivojlanish rejasi:
+Halol aytganda, biz hozir kuchli texnik mahsulot (MVP+) va Toyloq tumani
+hokimligi darajasidagi ilk hamkorlik nuqtasidamiz, lekin oldimizda 3 ta muhim
+vazifa turibdi: 1) to‘lovchi B2B mijozlar bilan real pilot savdolarini yopish;
+2) Click/Payme to‘lov shlyuzi va O‘zbekiston hududidagi server (O‘RQ-547
+talabi) migratsiyasini yakunlash; 3) qolgan 13 ta hudud tuman/MFY
+konfiguratsiyasini to‘ldirish.
+
+6. Jamoa va Mentordan so‘rov:
+Jamoamiz 4 nafar mutaxassisdan iborat (Cybersecurity, CTO, UI/UX, Regional
+Partnerships) va 3 nafari Milliy AI Hakaton sovrindorlari. Bugun bizga ilk B2B
+korporativ mijozlarni yopish strategiyasi, davlat-xususiy hamkorlikni huquqiy
+rasmiylashtirish hamda kengayish bo‘yicha amaliy mentorlik ko‘magi kerak.
+
+================================================================================
+11. MENTOR BERISHI MUMKIN BO‘LGAN 26 TA NOZIK SAVOL VA KUCHLI JAVOBLAR
+================================================================================
+
+1. OLX/Telegramdan farqi nima?
+- Xavotir: Oddiy e’lonlar kloni emasmi?
+- Javob: Telegram va OLX faqat kontakt beradi. Bizda pasport/selfi KYC, 250 m
+  maxfiylik, SOS tugmasi, 15–20 kishilik brigada boshqaruvi, 50k minimal narx
+  va MFY Sverka hisoboti bor. (Xato javob: "Dizaynimiz chiroyli.")
+
+2. Platformadan chetga chiqib ishlash (disintermediation) muammosi?
+- Xavotir: Tomonlar 1-martadan keyin ilovasiz kelishib ketadi.
+- Javob: Uy xo‘jaliklari uchun bepul bo‘lgani uchun ular ketishidan zarar
+  ko‘rmaymiz. Daromad B2B obunadan, B2B ga esa har hafta almashtirish
+  kafolati, brigada zaxirasi va shaffof hisobot kerak.
+
+3. Hozir haqiqiy foydalanuvchilar va daromad bormi?
+- Xavotir: Traksiya bormi yoki faqat kodmi?
+- Javob: Hozir MVP+ bosqichidamiz: Toyloq hokimligi bilan hamkorlikda 288 ayol
+  va 177 kontakt bazaga kiritilgan. To‘lovchi B2B mijozlar endi pilot orqali
+  yopiladi. (Xato: Yolg‘on traksiya to‘qish.)
+
+4. Nega ishchilar va oilalarga bepul, zarar ko‘rmaysizmi?
+- Xavotir: Monetizatsiya barqarorligi.
+- Javob: Hududda kunlik ishchidan komissiya olinsa ko‘chaga qaytadi. Bepul
+  kirish likvidlik va reyting to‘playdi, buni esa B2B obunalari moliyalashtiradi.
+
+5. B2B yiliga 15–20 mln so‘m qimmat emasmi?
+- Xavotir: Kichik biznes sotib oladimi?
+- Javob: Yiliga 15 mln = oyiga ~1,25 mln so‘m (bitta HR xodimidan arzon). Lekin
+  pilotda oylik/choraklik paketni ham A/B test qilishga tayyormiz.
+
+6. Nega aynan siz va jamoangiz?
+- Xavotir: Founder-market fit.
+- Javob: Toyloq mahallalarining real muammosini ichidan o‘rgandik; 4 kishilik
+  jamoada kiberxavfsizlik, AI/backend, UI/UX va hududiy savdo rollari bor,
+  3 nafari Milliy AI Hakaton sovrindorlari.
+
+7. Shaxsiy ma’lumotlar (pasport, JSHSHIR, koordinata) xavfsizligi?
+- Xavotir: O‘RQ-547 buzilishi yoki ma’lumot sizib chiqishi.
+- Javob: Private upload RBAC, ~250 m coordinate obfuscation, loglardan
+  koordinata tozalash, admin_audit_jurnali. Rasmiy startda serverni
+  O‘zbekiston hududiga ko‘chiramiz.
+
+8. Click/Payme ulanmagan — naqd pul bilan shaffoflik qanday?
+- Xavotir: Moliyaviy nazorat yo‘qligi.
+- Javob: Hududda kunlik ishchilar naqd afzal ko‘radi, lekin kelishilgan narx
+  tizimda fiksatsiya qilinadi. Keyingi sprintda B2B va xavfsiz to‘lov uchun
+  Click/Payme ulanadi.
+
+9. SQLite respublika miqyosida qotib qolmaydimi?
+- Xavotir: Masshtablanish cheklovi.
+- Javob: Hozir SQLite WAL + geo-kataklar 5,200+ ishchi testida millisekundda
+  ishlaydi; respublika yuklamasida PostgreSQL/PostGIS ga ko‘chirish arxitekturada
+  ko‘zda tutilgan.
+
+10. 5 ta AI modeli kerakmi yoki "buzzword"mi?
+- Xavotir: Over-engineering.
+- Javob: Pilotda eng foydalisi — Tesseract OCR (KYC tezlatish) va Gemini
+  24/7 yordamchi. XGBoost va Prophet real buyurtmalar yig‘ilgach kuchga kiradi.
+
+11. Qishloqdagi ayollar ilovadan foydalana oladimi?
+- Xavotir: Raqamli savodxonlik to‘sig‘i.
+- Javob: JSHSHIR aktivatsiyasi 30 soniya oladi, brigada modelida esa 20 ta
+  ayoldan bitta brigada rahbari ilovani ishlatishi yetarli.
+
+12. Hokimlik bilan byurokratiya tizimni to‘xtatib qo‘ymaydimi?
+- Xavotir: Davlatga qaramlik.
+- Javob: Biz davlat budjetiga qaram emasmiz! Hokimlik — bazani shakllantirish
+  kanali, daromad esa to‘liq xususiy B2B sektordan keladi.
+
+13. Nega hozir ma’lumotlar asosan Samarqand va Toyloqda?
+- Xavotir: Kichik bozor ko‘rinishi.
+- Javob: Marketplace’da avval bitta hududda zichlik (density) yaratiladi.
+  Arxitektura 14 hududga tayyor, Samarqand muvaffaqiyatidan keyin nusxalanadi.
+
+14. Xonadonda janjal yoki o‘g‘irlik bo‘lsa kim javobgar?
+- Xavotir: Yuridik xavf.
+- Javob: Operator sifatida KYC, shartnoma va SOS signalini ta’minlaymiz;
+  pilotdan oldin oferta va xizmat shartnomasini yuridik ekspertizadan o‘tkazamiz.
+
+15. Yandex Go kabi gigantlar kirsa nima qilasiz?
+- Xavotir: Raqobat kuchi.
+- Javob: Gigantlar uchun mahallama-mahalla “Ayollar daftari” va 20 kishilik
+  brigada boshqaruvi operatsion noqulay; biz aynan shu vertikalda zichlikni
+  egallaymiz.
+
+16. Brigada ichida pul taqsimoti adolatli bo‘ladimi?
+- Xavotir: Brigadir haq yeb ketmasligi.
+- Javob: Tizim kishi boshiga narxni ochiq hisoblaydi; Click/Payme ulangach
+  har bir a’zo hisobiga alohida split-to‘lov qo‘shiladi.
+
+17. Nega 50 000 so‘m minimal chegara qo‘yilgan?
+- Xavotir: Narx cheklovi talabni kamaytirmaydimi?
+- Javob: Bu soatlik/eng qisqa ish uchun ayol mehnatini ekspluatatsiyadan
+  saqlaydigan pol; kunlik bozor narxi 150–200 ming so‘m atrofida.
+
+18. Nega uz.json da eksperimental harflar (ş, ö, ğ, ç) uchraydi?
+- Xavotir: Rasmiy davlat tiliga nomuvofiqlik.
+- Javob: Alifbo tajribasi paytida qo‘shilgan; pilotga qadar rasmiy tasdiqlangan
+  o‘zbek lotin va kirill matnlariga 100% birxillashtiramiz.
+
+19. Telefon raqamsiz JSHSHIR yozuvlari bilan qanday bog‘lanasiz?
+- Xavotir: Passiv baza.
+- Javob: Ular "kutilmoqda" holatida; mahalla faoli orqali JSHSHIR bilan kirib
+  telefonini ulagandan so‘nggina faol onlayn ishchiga aylanadi.
+
+20. B2B sotuv voronkasi qanday ishlaydi?
+- Xavotir: B2B sota olish qobiliyati.
+- Javob: Sales hammuassis bilan Samarqanddagi 50 ta mehmonxona va klinikaga
+  bevosita uchrashuv va birinchi sinov smenasi orqali kiramiz.
+
+21. Nega bir vaqtda veb, iOS, Android va 5 ta AI yozdingiz?
+- Xavotir: Fokus yo‘qolishi.
+- Javob: Capacitor tufayli veb va mobil bitta koddan chiqadi; endi yangi kod
+  yozishni to‘xtatib, 100% fokusni pilot va savdoga qaratamiz.
+
+22. SOS tugmasi 102/112 ni avtomatik chaqiradimi?
+- Xavotir: Xavfsizlik bo‘yicha haddan ziyod va’da.
+- Javob: Yo‘q, hozir SOS yaqin ishonchli shaxslar va admin markaziga signal
+  yuboradi. Interfeysga 102 ga to‘g‘ridan-to‘g‘ri qo‘ng‘iroq tugmasi ham qo‘shiladi.
+
+23. Loyiha 3–5 yilda qayerga boradi?
+- Javob: O‘zbekistonning 14 hududida xizmat va uy mehnati B2B/B2C
+  infratuzilmasiga aylanib, Markaziy Osiyoga chiqish.
+
+24. Qancha mablag‘ kerak va nimaga ketadi?
+- Javob: Texnologiya tayyor bo‘lgani uchun pilot byudjeti faqat mahalliy
+  server, Click/Payme, huquqiy oferta va B2B savdo operatsiyalariga ketadi.
+
+25. B2B mijoz yillik obuna emas, buyurtma boshiga to‘lashni so‘rasa-chi?
+- Javob: Pilotda choraklik paket va "brigada chaqiruvi komissiyasi"ni ham A/B
+  test qilamiz.
+
+26. Mentordan qanday yordam kerak?
+- Javob: 1) B2B narxlash va birinchi 10–20 ta mijoz skripti; 2) Pilot KPI
+  belgilash; 3) Mehmondo‘stlik/klinika tarmoqlari bilan tanishtiruv.
+
+================================================================================
+12. 12 SLAYDLI PITCH DECK SSENARIYSI
+================================================================================
+1. Project Introduction — Mehrli Qo‘llar + 14 hududli xarita (hero-uzb-map.png).
+2. The Problem — Norasmiy bozor xavfi va MFY ro‘yxati uzilishi (6,5% ayollar ishsizligi, 4,38 mln norasmiy bandlik).
+3. Why Now? — Mahalla yettiligi (PF-209/PQ-402) + turizm/xizmat B2B o‘sishi.
+4. Our Solution — 6 xizmat, KYC, Yakka + Brigada, 50k pol, SOS.
+5. How It Works — JSHSHIR aktivatsiya -> Geo-matching (5,200+ yuklama testi) -> Atomik qabul -> Sverka.
+6. Market & Opportunity — Samarqand pilot farazlari (60k ayol, 270 B2B) -> 14 hudud.
+7. Competitive Advantage — Telegram/OLX/Ish.mehnat.uz bilan taqqoslash jadvali.
+8. Business Model — Ishchi/Oila bepul; B2B obuna 15–20 mln so‘m/yil.
+9. Uzbekistan Impact — Toyloq 50 MFY (467 kishi sverka, 288 ayol) misoli.
+10. Roadmap & KPIs — Click/Payme -> Toyloq pilot (100+ ayol, 10–15 B2B) -> Respublika.
+11. Team & Execution — 4 asoschi (3 ta Milliy AI Hakaton sovrindori).
+12. The Ask — B2B GTM, pilot hamkorlar, narxlash validatsiyasi.
+
+================================================================================
+13. ASOSCHINING SHAXSIY CHIQISH STRATEGIYASI
+================================================================================
+- 1 jumla: “Mehrli Qo‘llar — mahalla va JSHSHIR ro‘yxatidagi ishsiz ayollarni
+  xavfsiz xarita orqali yaqin xonadonlar va B2B tashkilotlardagi yakka hamda
+  brigada ish o‘rinlariga bog‘laydigan raqamli bandlik platformasi.”
+- 30 soniyalik Elevator Pitch: Toyloq/Samarqand real kuzatuvi + bepul B2C /
+  pullik B2B modeli + tayyor mahsulot faktini ayting.
+- Zaif tomonlarni ochiq aytish: "Kodimiz va mahsulotimiz tayyor, endi bizga
+  haqiqiy B2B savdo traksiyasi va Click/Payme integratsiyasi kerak."
+
+================================================================================
+14. MENTORDAN SO‘RALADIGAN YORDAM (YAKUNIY MUROJAAT)
+================================================================================
+“Ustoz/mentor, bizning jamoamiz loyihaning eng og‘ir texnik va mahalliy
+ma’lumotlar bazasi qismini mustaqil qurib bo‘ldi. Endi oldimizdagi eng muhim
+burilish — tayyor texnologiyani barqaror B2B savdo va o‘lchanadigan ijtimoiy
+natijaga aylantirish. Keyingi 2 haftalik pilot rejamizda sizdan aynan B2B sotuv
+voronkasi, obuna narxlash paketi va dastlabki pilot hamkorlarga chiqish bo‘yicha
+strategik yo‘l-yo‘riq olishni istardim.”
+
+================================================================================
+15. ZAIF TOMONLARNI KUCHAYTIRISH REJASI VA YAKUNIY CHECKLIST
+================================================================================
+Tuzatilishi shart bo‘lgan 6 ta nuqta:
+1) Tijoriy traksiya yo‘qligi -> 30 ta B2B uchrashuv va 3–5 ta pilot kelishuv.
+2) Click/Payme yo‘qligi -> B2B va xavfsiz to‘lov shlyuzini ulash.
+3) uz.json eksperimental alifbo va uz_cyrl menyu bo‘shlig‘i -> Rasmiy imloga birxillashtirish.
+4) workers-lists.json dagi yangi isEmployedSecured va 20 ta ayol DB/UI filtriga to‘liq sinxronizatsiya.
+5) O‘RQ-547 bo‘yicha O‘zbekistondagi serverga ko‘chirish.
+6) Qolgan 13 ta hudud tuman/shahar presetlarini qo‘shish.
+
+Uchrashuv oldidan Checklist:
+[ ] Jonli demo muhitida worker, employer va super_admin loginlarini tekshirish;
+[ ] Super Admin -> Toyloq Sverka, Jonli Xarita va Excel eksportni ko‘rsatishga tayyorlash;
+[ ] Taxminiy prognoz (270 B2B) va real bazadagi faktni (288 ayol, 177 kontakt) aniq ajratish;
+[ ] 1 daqiqalik va 3 daqiqalik nutqni taymer bilan mashq qilish.
+================================================================================

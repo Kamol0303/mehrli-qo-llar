@@ -1726,7 +1726,13 @@
     "custom_rate_invalid_error": "Введите корректную сумму (минимум 50 000 сум)",
     "custom_rate_too_high_error": "Сумма не должна превышать 50 000 000 сум",
     "custom_rate_reset": "Сбросить к тарифу",
-    "total_rate_label": "Предлагаемая цена"
+    "total_rate_label": "Предлагаемая цена",
+    "sheet_hide": "Свернуть",
+    "sheet_open": "Меню",
+    "sheet_expand": "Развернуть",
+    "sheet_collapse_aria": "Свернуть меню вниз",
+    "sheet_expand_aria": "Открыть меню",
+    "order_already_expired": "Срок действия заказа уже истёк"
   },
   "drawer": {
     "menu": "Меню",

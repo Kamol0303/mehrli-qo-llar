@@ -89,10 +89,21 @@ function SplashScreen() {
   );
 }
 
+function RootEntryRoute() {
+  const { profile } = useAuth();
+  if (Capacitor.isNativePlatform()) {
+    if (profile) {
+      return <Navigate to={profile.onboardingCompleted ? '/xarita' : '/auth'} replace />;
+    }
+    return <Navigate to="/auth?mode=register" replace />;
+  }
+  return <GovernmentPortalHomePage />;
+}
+
 function AppRoutes({ mobile }: { mobile: boolean }) {
   return (
     <Routes>
-      <Route path="/" element={<GovernmentPortalHomePage />} />
+      <Route path="/" element={<RootEntryRoute />} />
       <Route path="/home" element={<Navigate to="/" replace />} />
       <Route path="/xarita" element={<YandexHomePage />} />
       <Route path="/map" element={<YandexHomePage />} />
