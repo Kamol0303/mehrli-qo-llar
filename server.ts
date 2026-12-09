@@ -36,6 +36,7 @@ import { aiBridge } from './server/aiBridge';
 import { sweepExpiredOffersAndLocations } from './server/matching';
 import { dispatchPushEvent, realtimeHub } from './server/realtime';
 import { redactCoordinatesFromLogPayload } from './server/privacyAndCoords';
+import { initTelegramBot } from './server/telegramBot';
 
 const SESSION_COOKIE_NAME = 'mq_session';
 const SESSION_MAX_AGE_SEC = 60 * 60 * 24 * 30;
@@ -3977,6 +3978,11 @@ async function startServer() {
 
   app.listen(port, '0.0.0.0', () => {
     console.log(`Mehrli qo'llar server listening on http://0.0.0.0:${port}`);
+    try {
+      initTelegramBot(db);
+    } catch (e) {
+      console.warn('[Telegram Bot] Start error:', e);
+    }
     // Pre-warm Python AI/ML FastAPI microservice only when local Python AI runtime is installed
     if (aiBridge.hasPythonRuntime()) {
       void aiBridge.ensureRunning().catch((err) => {

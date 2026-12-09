@@ -27,6 +27,8 @@ data/import/
 data/firestore-export/
 server/seed/
 public/assets/aistudio/*.txt
+data/telegram-chat.log
+data/telegram-files/
 data/*.db
 data/*.db-wal
 data/*.db-shm

@@ -17,6 +17,7 @@ import SafetyPage from './pages/drawer/SafetyPage';
 import PaymentMethodsPage from './pages/drawer/PaymentMethodsPage';
 import WorkerEarningsPage from './pages/drawer/WorkerEarningsPage';
 import OrgSubscriptionPage from './pages/drawer/OrgSubscriptionPage';
+import CreateJobPage from './pages/employer/CreateJobPage';
 import AdminDashboard from './pages/admin/Dashboard';
 import AdminContracts from './pages/admin/Contracts';
 import AdminApplications from './pages/admin/Applications';
@@ -120,6 +121,14 @@ function AppRoutes({ mobile }: { mobile: boolean }) {
         element={
           <RoleProtectedRoute allowedRoles={['employer']}>
             <OrgSubscriptionPage />
+          </RoleProtectedRoute>
+        }
+      />
+      <Route
+        path="/employer/create-job"
+        element={
+          <RoleProtectedRoute allowedRoles={['employer']}>
+            <CreateJobPage />
           </RoleProtectedRoute>
         }
       />
