@@ -3911,9 +3911,27 @@ export function createApiApp(dbPath?: string) {
   return { app, db };
 }
 
+function resolveListenPort(): number {
+  const idx = process.argv.indexOf('--port');
+  if (idx !== -1 && process.argv[idx + 1]) {
+    const cliPort = Number(process.argv[idx + 1]);
+    if (Number.isInteger(cliPort) && cliPort > 0 && cliPort < 65536) {
+      return cliPort;
+    }
+  }
+  const eqArg = process.argv.find((a) => a.startsWith('--port='));
+  if (eqArg) {
+    const cliPort = Number(eqArg.split('=')[1]);
+    if (Number.isInteger(cliPort) && cliPort > 0 && cliPort < 65536) {
+      return cliPort;
+    }
+  }
+  return Number(process.env.PORT || 3000);
+}
+
 async function startServer() {
   const { app, db } = createApiApp();
-  const port = Number(process.env.PORT || 3000);
+  const port = resolveListenPort();
   const isProd = process.env.NODE_ENV === 'production';
 
   // Background sweep every 3s: expire timed-out offers, re-dispatch sequentially / expand radius, purge expired live coords
@@ -3966,10 +3984,28 @@ async function startServer() {
     });
   } else {
     const { createServer: createViteServer } = await import('vite');
+    const hmrEnabled = process.env.DISABLE_HMR !== 'true' && !process.env.GOOGLE_RUNTIME;
     const vite = await createViteServer({
+      optimizeDeps: {
+        entries: ['index.html'],
+      },
       server: {
         middlewareMode: true,
-        hmr: process.env.DISABLE_HMR !== 'true' && !process.env.GOOGLE_RUNTIME,
+        hmr: hmrEnabled,
+        ...(hmrEnabled ? {} : { ws: false as const }),
+        watch: {
+          ignored: [
+            '**/android/**',
+            '**/ios/**',
+            '**/play-store-assets/**',
+            '**/pitch-deck/**',
+            '**/data/**',
+            '**/api/**',
+            '**/functions/**',
+            '**/.aistudio/**',
+            '**/dist/**',
+          ],
+        },
       },
       appType: 'spa',
     });

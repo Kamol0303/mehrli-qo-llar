@@ -38,11 +38,28 @@ export default defineConfig({
       '@': path.resolve(__dirname, '.'),
     },
   },
+  optimizeDeps: {
+    entries: ['index.html'],
+  },
   server: {
     host: '0.0.0.0',
     port: 3000,
     allowedHosts: true,
-    // HMR is disabled when DISABLE_HMR=true or inside the AI Studio proxy runtime.
+    // HMR and its WebSocket server are disabled when DISABLE_HMR=true or inside the AI Studio proxy runtime.
     hmr: !isHmrDisabled,
+    ...(isHmrDisabled ? { ws: false as const } : {}),
+    watch: {
+      ignored: [
+        '**/android/**',
+        '**/ios/**',
+        '**/play-store-assets/**',
+        '**/pitch-deck/**',
+        '**/data/**',
+        '**/api/**',
+        '**/functions/**',
+        '**/.aistudio/**',
+        '**/dist/**',
+      ],
+    },
   },
 });

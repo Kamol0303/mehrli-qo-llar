@@ -1,0 +1,76 @@
+MEHRLI QO'LLAR — $75 000 INVESTITSIYADAN REAL BIZNESGACHA
+(Qisqa, lo'nda, odam tilidagi qo'llanma)
+
+Tabriklayman! Endi "g'oya va demo" davri tugadi, haqiqiy biznes boshlanadi. $75 000 katta pul ko'rinadi, lekin noto'g'ri sarflansa 4 oyda tugaydi. To'g'ri ishlatilsa, kompaniyani 12–14 oy bemalol ko'tarib, foydaga olib chiqadi.
+
+======================================================================
+1. O'ZBEKISTONDA BOZOR QANCHA? (REAL RAQAMLAR)
+======================================================================
+- O'zbekistonda aholi ~39,7 mln. Ishga layoqatli ayollarning ko'pi rasmiy ishlamaydi (ayollarning bandligi ~41%), 1 milliondan ortiq ayol o'zini o'zi band qilgan, yana ~1,5–2 mln ayol uydan turib yoki kunlik/moslashuvchan ish qidiradi.
+- Narigi tomonda 300 000+ kichik biznes (sex, klinika, bog'cha, oshxona, do'kon) va uyiga enaga/tozalovchi/parvarishchi qidiradigan oilalar bor.
+- Bizning narxlar: Ayollar va oilalar uchun BEPUL. Ish beruvchi korxonalar uchun: Reklama 10–30 ming so'm, Standart 100 ming so'm/oy, Premium 300 ming so'm/oy.
+- Bozor hajmi:
+  * Butun O'zbekiston bozori (TAM): ~384 mlrd so'm/yil (~$30 mln)
+  * Biz yetib boradigan raqamli bozor (SAM): ~106,36 mlrd so'm/yil (~$8,3 mln)
+  * 1–3 yilda real qo'lga kiritish mumkin bo'lgan pul (SOM):
+    1-yil (4 viloyat) ~1,55 mlrd so'm (~$121K) -> 3-yil (14 viloyat) ~6,36 mlrd so'm (~$500K/yil).
+  * Qo'shimcha: Viloyat hokimliklari va Bandlik boshqarmalari (B2G) bilan shartnomalar (har hududdan ~$2,500–$3,000/oy).
+
+======================================================================
+2. BIRINCHI QADAM NIMA? (QOG'OZ VA QONUN)
+======================================================================
+YaTT emas, SHARTLI RAVISHDA MChJ OCHING!
+Nega? Chunki investorga ulushni faqat MChJda berasiz, IT Parkka faqat MChJ kiradi, Payme/Click/MyID/SMS faqat MChJga ulanadi.
+
+1-haftada qilinadigan ishlar:
+1. Investor bilan kelishuvni yuristda qog'ozga tushiring ($300–$800).
+2. my.gov.uz dan MChJ oching — 396 000 so'm (0,9 BHM).
+3. E-IMZO (elektron kalit) oling — ~40 000 so'm.
+4. Bankda so'm + dollar hisob oching — bepul / ~200 ming so'm.
+5. Yuridik manzil (ofis/kovorking) — $100–$250/oy.
+6. Autsors buxgalter yollang — $120–$250/oy (shtatga olish shart emas).
+7. my.gov.uz dan Shaxsiy ma'lumotlar bazasini ro'yxatdan o'tkazing — BEPUL (5 kunda chiqadi).
+8. Yuristga "Ommaviy oferta" va "Maxfiylik siyosati" yozdiring — $200–$400 (App Store va Payme shusiz o'tkazmaydi).
+9. Brendni ("Mehrli Qo'llar") patentga bering — ~$150–$250.
+
+2–4-hafta: IT PARK REZIDENTI BO'LING! (Bepul kiriladi)
+- 2028-yilgacha Foyda solig'i 0%, QQS 0%, Ijtimoiy soliq 0%, Xodimlar solig'i 12% o'rniga 7,5%.
+- Muhim hiyla: hujjatda "marketpleys" emas, "AI-bandlik SaaS dasturi va IT ishlab chiqish (OKED 62.01)" deb yozing, aks holda 2026-yil qoidasi bilan imtiyoz bermay qo'yishi mumkin.
+- To'lov: tushumning 1–3% i IT Parkka + yilda 1 marta audit (~$500–$1,000).
+
+======================================================================
+3. REAL SERVER VA REAL ILOVA UCHUN NIMALAR KERAK?
+======================================================================
+Qonun bo'yicha (27-modda) O'zbekiston fuqarolarining pasport/telefon ma'lumoti O'ZBEKISTON ICHIDAGI serverda turishi shart! Shuning uchun boshida AWS emas, mahalliy UzCloud / Tas-IX (Ahost, UzCloud, PS.uz) oling.
+
+Texnik ro'yxat va narxlar:
+1. Server (8 vCPU, 16 GB RAM, 200 GB SSD + Backup PostgreSQL): $90–$150/oy.
+   (Hozirgi SQLite bazani PostgreSQL + Redis + S3 ga ko'chirish kerak).
+2. AI xizmati: og'ir lokal model o'rniga Gemini API ishlating — $20–$60/oy (shunda $500 lik GPU server kerak bo'lmaydi).
+3. Domen (.uz ~40 ming so'm/yil, .com ~$14/yil) + Cloudflare SSL ($0–$20/oy).
+4. SMS OTP (Eskiz.uz yoki PlayMobile): bitta SMS ~95 so'm. Oyiga ~$150–$350.
+   (Maslahat: birinchi Telegram Bot orqali bepul kod yuboring, SMS xarajati 2-3 baravar kamayadi!).
+5. Shaxsni tasdiqlash (MyID FaceID): test bepul, real ishda tekshiruviga ~$1,500–2,500 so'm (~$200–$500/oy). OneID ham qo'shiladi (bepul, lekin 1-2 oy kutasiz).
+6. To'lov tizimlari (Click / Payme / Uzum): ulash bepul, har to'lovdan 1–2% komissiya.
+7. Ilova do'konlari:
+   - MChJ uchun xalqaro D-U-N-S raqami oling (Bepul, 1-2 hafta).
+   - Google Play (Organization): $25 (bir marta).
+   - Apple App Store: $99/yil.
+   - Push-xabar (Firebase) va Xarita (OpenStreetMap): Bepul.
+
+======================================================================
+4. $75 000 NI 12 OYGA QANDAY BO'LISH KERAK? (KENG TARQALGAN XATODAN SAQLANING)
+======================================================================
+- ~$34 000 (45%) -> Dasturchilar: 1 ta Backend + 1 ta Mobile/Frontend + yarim stavka dizayner/tester. (Agar o'zingiz kod yozsangiz, $12,000+ yoningizda qoladi!).
+- ~$18 500 (25%) -> Sotuv va Reklama: 1 ta B2B sotuvchi (sex/klinikalarga borib obuna sotadi) + Instagram/Telegram reklama.
+- ~$10 500 (14%) -> Server, SMS, MyID, Gemini API, Buxgalter, Yurist, Kovorking.
+- ~$12 000 (16%) -> 1 ta Call-center/Moderator (SOS va tekshiruvlar uchun ~$400/oy) + $7 200 QAT'IY ZAXIRA (qora kunga tegilmaydi).
+
+======================================================================
+5. ERTAGADAN BOSHLASH UCHUN 5 TA QISQA QADAM
+======================================================================
+1-qadam: Yurist bilan investor kelishuvini imzolab, my.gov.uz da MChJ oching.
+2-qadam: Bank hisob, Shaxsiy ma'lumotlar bazasi (bepul) va IT Park rezidentligiga topshiring.
+3-qadam: UzCloud server, Eskiz SMS, MyID, Payme/Click, D-U-N-S va Play/App Store akkauntlarini oching.
+4-qadam: Dasturchilar bazani PostgreSQL ga ko'chirib, 1 ta pilot viloyatda 100 ta ayol + 20 ta biznesda test qiling.
+5-qadam: Play Store / App Store ga chiqaring va B2B sotuvni boshlang!
